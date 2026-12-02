@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="SimpleDigTheme.Base" parent="@android:style/Theme.NoTitleBar">
+        <item name="android:windowBackground">@color/dig_bg</item>
+        <item name="android:colorBackground">@color/dig_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="SimpleDigTheme" parent="SimpleDigTheme.Base" />
+
+    <style name="SimpleDigTheme.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/dig_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/SimpleDigTheme</item>
+    </style>
+</resources>

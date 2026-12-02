@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dig_bg">#0B1020</color>
+    <color name="dig_amber">#F59E0B</color>
+    <color name="dig_cyan">#22D3EE</color>
+</resources>

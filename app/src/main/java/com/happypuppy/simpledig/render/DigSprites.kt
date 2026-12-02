@@ -13,6 +13,7 @@ class DigSprites {
     val drillRigCharged: Texture? = load("sprites/drill_rig_charged.png")
     val drillRigRecharging: Texture? = load("sprites/drill_rig_recharging.png")
     val drillRigTread2: Texture? = load("sprites/drill_rig_tread2.png")
+    val drillRigRechargingTread2: Texture? = load("sprites/drill_rig_recharging_tread2.png")
     val gravestoneRip: Texture? = load("sprites/gravestone_rip.png")
 
     val crawler1: Texture? = load("sprites/crawler_1.png")
@@ -55,6 +56,7 @@ class DigSprites {
         drillRigCharged?.dispose()
         drillRigRecharging?.dispose()
         drillRigTread2?.dispose()
+        drillRigRechargingTread2?.dispose()
         gravestoneRip?.dispose()
         crawler1?.dispose()
         crawler2?.dispose()

@@ -1,7 +1,9 @@
+import com.github.triplet.gradle.androidpublisher.ReleaseStatus
 import java.util.Properties
 
 plugins {
     id("com.android.application")
+    id("com.github.triplet.play")
 }
 
 val gdxVersion = "1.14.2"
@@ -105,6 +107,13 @@ androidComponents {
             "targetSdk $target < $minPlayTargetSdk required by Google Play"
         }
     }
+}
+
+play {
+    useApplicationDefaultCredentials.set(true)
+    track.set("internal")
+    releaseStatus.set(ReleaseStatus.COMPLETED)
+    defaultToAppBundles.set(true)
 }
 
 dependencies {

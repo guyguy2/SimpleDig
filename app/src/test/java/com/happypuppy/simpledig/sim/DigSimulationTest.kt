@@ -209,4 +209,20 @@ class DigSimulationTest {
         engine.update(2.0f)
         assertTrue(sim.tickCount - before <= 1L)
     }
+
+    @Test
+    fun `DigEngine advances renderAlpha smoothly on sub-frame dt steps without stalls`() {
+        val sim = DigSimulation()
+        sim.startNewGame()
+        val engine = DigEngine(sim)
+
+        engine.update(0.008f)
+        val alpha1 = engine.renderAlpha
+        assertTrue(alpha1 > 0f)
+
+        engine.update(0.012f)
+        val alpha2 = engine.renderAlpha
+        assertTrue(alpha2 > alpha1)
+        assertEquals(0L, sim.tickCount)
+    }
 }

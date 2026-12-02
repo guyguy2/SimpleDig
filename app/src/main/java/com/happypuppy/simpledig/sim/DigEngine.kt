@@ -1,40 +1,34 @@
 package com.happypuppy.simpledig.sim
 
 /**
- * Fixed-timestep 60 Hz frame accumulator driving 12.5 Hz (80 ms) logical simulation ticks.
- * Exposes [renderAlpha] in [0f, 1f) for smooth 60 FPS position interpolation.
+ * Direct-dt frame accumulator driving 12.5 Hz (80 ms) logical simulation ticks.
+ * Exposes [renderAlpha] in [0f, 1f) for smooth interpolation at any display refresh rate.
  */
 class DigEngine(
     val simulation: DigSimulation,
 ) {
-    private var frameAccumulator: Float = 0f
     private var tickAccumulator: Float = 0f
 
     var renderAlpha: Float = 0f
         private set
 
     fun resetTiming() {
-        frameAccumulator = 0f
         tickAccumulator = 0f
         renderAlpha = 0f
     }
 
     fun update(rawDt: Float) {
         val clampedDt = rawDt.coerceIn(0f, MAX_FRAME_DT)
-        frameAccumulator += clampedDt
+        tickAccumulator += clampedDt
 
-        var substeps = 0
-        while (frameAccumulator >= FIXED_STEP && substeps < MAX_SUBSTEPS) {
-            frameAccumulator -= FIXED_STEP
-            tickAccumulator += FIXED_STEP
-            while (tickAccumulator >= DigConstants.LOGICAL_TICK_SEC) {
-                tickAccumulator -= DigConstants.LOGICAL_TICK_SEC
-                simulation.stepTick()
-            }
-            substeps++
+        var ticks = 0
+        while (tickAccumulator >= DigConstants.LOGICAL_TICK_SEC && ticks < MAX_TICKS_PER_FRAME) {
+            tickAccumulator -= DigConstants.LOGICAL_TICK_SEC
+            simulation.stepTick()
+            ticks++
         }
-        if (substeps == MAX_SUBSTEPS) {
-            frameAccumulator = 0f
+        if (ticks == MAX_TICKS_PER_FRAME && tickAccumulator >= DigConstants.LOGICAL_TICK_SEC) {
+            tickAccumulator = DigConstants.LOGICAL_TICK_SEC * 0.99f
         }
         renderAlpha = (tickAccumulator / DigConstants.LOGICAL_TICK_SEC).coerceIn(0f, 1f)
     }
@@ -43,5 +37,6 @@ class DigEngine(
         const val FIXED_STEP: Float = 1f / 60f
         const val MAX_FRAME_DT: Float = 0.05f
         const val MAX_SUBSTEPS: Int = 4
+        const val MAX_TICKS_PER_FRAME: Int = 2
     }
 }

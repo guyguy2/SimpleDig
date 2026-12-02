@@ -8,12 +8,15 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.KeyEvent
+import android.view.Surface
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.badlogic.gdx.backends.android.AndroidApplication
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration
+import com.happypuppy.simpledig.input.EmulatorArrowKeyRemapper
 import com.happypuppy.simpledig.ui.AppBuildInfo
 
 class AndroidLauncher : AndroidApplication() {
@@ -50,6 +53,38 @@ class AndroidLauncher : AndroidApplication() {
             configureEdgeToEdgeDarkSystemBars()
         }
     }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val mappedCode = EmulatorArrowKeyRemapper.remapKeyCode(
+            keyCode = event.keyCode,
+            displayRotation = currentDisplayRotation(),
+            deviceName = event.device?.name,
+        )
+        if (mappedCode != event.keyCode) {
+            val remapped = KeyEvent(
+                event.downTime,
+                event.eventTime,
+                event.action,
+                mappedCode,
+                event.repeatCount,
+                event.metaState,
+                event.deviceId,
+                event.scanCode,
+                event.flags,
+                event.source,
+            )
+            return super.dispatchKeyEvent(remapped)
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun currentDisplayRotation(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display?.rotation ?: Surface.ROTATION_0
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay?.rotation ?: Surface.ROTATION_0
+        }
 
     private fun configureEdgeToEdgeDarkSystemBars() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

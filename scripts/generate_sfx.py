@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 Deterministic 22050 Hz 16-bit mono PCM WAV synthesizer for Simple Dig.
+Cute 1980s Digger-inspired chiptune SFX and BGM:
 - 21 SFX in app/src/main/assets/sfx/ peak-normalized to -0.7 dB.
 - 3 BGM / stinger tracks in app/src/main/assets/music/ peak-normalized to -6.0 dB.
 """
@@ -62,12 +63,48 @@ def pulse_wave(freq: float, dur_sec: float, duty: float = 0.25) -> np.ndarray:
     return np.where(phase < duty, 1.0, -1.0)
 
 
+def pulse_sweep(
+    f_start: float,
+    f_end: float,
+    dur_sec: float,
+    duty: float = 0.25,
+    steps: int = 0,
+    exp_curve: bool = True,
+) -> np.ndarray:
+    t = t_axis(dur_sec)
+    u = t / max(dur_sec, 1e-6)
+    if steps > 1:
+        u = np.floor(u * steps) / float(steps - 1)
+        u = np.clip(u, 0.0, 1.0)
+    freq = f_start * ((f_end / f_start) ** u) if exp_curve else (f_start + (f_end - f_start) * u)
+    phase = np.cumsum(freq / SR) % 1.0
+    return np.where(phase < duty, 1.0, -1.0)
+
+
+def chip_noise(dur_sec: float, step_div: int = 8, rng: np.random.Generator | None = None) -> np.ndarray:
+    n = int(round(dur_sec * SR))
+    if n <= 0:
+        return np.zeros(0, dtype=np.float64)
+    if rng is None:
+        rng = np.random.default_rng(1983)
+    div = max(1, int(step_div))
+    m = (n + div - 1) // div
+    raw = np.where(rng.random(m) >= 0.5, 1.0, -1.0)
+    return np.repeat(raw, div)[:n]
+
+
 def triangle_wave(freq: float, dur_sec: float) -> np.ndarray:
     t = t_axis(dur_sec)
     return 2.0 * np.abs(2.0 * ((t * freq) % 1.0) - 1.0) - 1.0
 
 
-def adsr_env(n: int, attack_s: float = 0.004, decay_s: float = 0.05, sustain: float = 0.5, release_s: float = 0.03) -> np.ndarray:
+def adsr_env(
+    n: int,
+    attack_s: float = 0.003,
+    decay_s: float = 0.04,
+    sustain: float = 0.5,
+    release_s: float = 0.025,
+) -> np.ndarray:
     env = np.ones(n, dtype=np.float64) * sustain
     a_n = min(n, max(1, int(round(attack_s * SR))))
     d_n = min(max(0, n - a_n), int(round(decay_s * SR)))
@@ -93,7 +130,7 @@ def place(buf: np.ndarray, src: np.ndarray, start_sec: float, gain: float = 1.0)
 def write_wav(path: str, samples: np.ndarray, target_peak: float) -> None:
     x = samples.astype(np.float64)
     x -= np.mean(x)
-    fade = min(64, len(x) // 4)
+    fade = min(48, len(x) // 4)
     if fade > 1:
         x[:fade] *= np.linspace(0.0, 1.0, fade)
         x[-fade:] *= np.linspace(1.0, 0.0, fade)
@@ -110,113 +147,157 @@ def write_wav(path: str, samples: np.ndarray, target_peak: float) -> None:
 
 
 def make_emerald_note(freq_hz: float) -> np.ndarray:
-    dur = 0.16
+    """Cute crisp 25% pulse chime with a 14ms +12-semitone sparkle grace-chirp."""
+    dur = 0.135
     t = t_axis(dur)
-    env = np.exp(-t / 0.048)
-    tone = (
-        0.70 * np.sin(2.0 * np.pi * freq_hz * t)
-        + 0.25 * np.sin(2.0 * np.pi * (freq_hz * 2.0) * t) * np.exp(-t / 0.025)
-        + 0.12 * np.sin(2.0 * np.pi * (freq_hz * 3.0) * t) * np.exp(-t / 0.015)
-    )
-    return tone * env
+    grace_n = min(len(t), int(round(0.014 * SR)))
+    freq_arr = np.full(len(t), freq_hz, dtype=np.float64)
+    freq_arr[:grace_n] = freq_hz * 2.0  # +12 semitone grace chirp
+    phase = np.cumsum(freq_arr / SR) % 1.0
+    pulse = np.where(phase < 0.25, 1.0, -1.0)
+    tri = 2.0 * np.abs(2.0 * phase - 1.0) - 1.0
+    wave_mix = 0.78 * pulse + 0.22 * tri
+    env = np.exp(-t / 0.036) * adsr_env(len(t), 0.002, 0.025, 0.55, 0.025)
+    return lowpass(wave_mix, 5600.0) * env
 
 
 def make_sfx(rng: np.random.Generator) -> dict[str, np.ndarray]:
     out: dict[str, np.ndarray] = {}
 
-    # 1..8: Ascending C5 major scale emerald chimes
+    # 1..8: Ascending C5..C6 major scale cute 8-bit emerald chimes
     c_major = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50]
     for i, hz in enumerate(c_major, start=1):
         out[f"emerald_{i}"] = make_emerald_note(hz)
 
-    # 9: octave_bonus
-    buf = np.zeros(int(0.45 * SR), dtype=np.float64)
-    for idx, hz in enumerate([523.25, 659.25, 783.99, 1046.50, 1318.51]):
-        note = make_emerald_note(hz)
-        place(buf, note, idx * 0.055, 0.85)
+    # 9: octave_bonus — fast sparkling 8-bit major-9th arpeggio fanfare
+    buf = np.zeros(int(0.42 * SR), dtype=np.float64)
+    arp = [523.25, 659.25, 783.99, 987.77, 1046.50, 1318.51, 1567.98]
+    for idx, hz in enumerate(arp):
+        dur = 0.075 if idx < len(arp) - 1 else 0.14
+        w = lowpass(pulse_wave(hz, dur, 0.25), 5800.0) * adsr_env(int(round(dur * SR)), 0.002, 0.02, 0.6, 0.025)
+        place(buf, w, idx * 0.038, 0.90)
     out["octave_bonus"] = buf
 
-    # 10: gold_pickup
-    buf = np.zeros(int(0.30 * SR), dtype=np.float64)
-    for idx, hz in enumerate([1174.66, 1567.98, 2093.00]):
-        t = t_axis(0.14)
-        ring = (np.sin(2 * np.pi * hz * t) + 0.4 * np.sin(2 * np.pi * hz * 1.5 * t)) * np.exp(-t / 0.045)
-        place(buf, ring, idx * 0.045, 0.9)
+    # 10: gold_pickup — classic 80s double-beep coin pickup (B5 -> E6)
+    buf = np.zeros(int(0.28 * SR), dtype=np.float64)
+    n1 = lowpass(pulse_wave(987.77, 0.068, 0.25), 5500.0) * adsr_env(int(round(0.068 * SR)), 0.002, 0.015, 0.7, 0.018)
+    n2 = (
+        0.78 * lowpass(pulse_wave(1318.51, 0.18, 0.25), 6000.0)
+        + 0.22 * triangle_wave(2637.02, 0.18)
+    ) * np.exp(-t_axis(0.18) / 0.055)
+    place(buf, n1, 0.0, 0.88)
+    place(buf, n2, 0.064, 0.95)
     out["gold_pickup"] = buf
 
-    # 11: bag_wobble
-    t = t_axis(0.12)
-    wob = (np.sin(2 * np.pi * 165.0 * t) + 0.5 * pulse_wave(220.0, 0.12, 0.2)) * np.exp(-t / 0.032)
-    out["bag_wobble"] = lowpass(wob, 900.0)
+    # 11: bag_wobble — cute 80s nervous two-tone alternating square warble (330 <-> 262 Hz)
+    dur_w = 0.13
+    t_w = t_axis(dur_w)
+    step_hz = np.where((np.floor(t_w / 0.022).astype(int) % 2) == 0, 330.0, 262.0)
+    phase_w = np.cumsum(step_hz / SR) % 1.0
+    wob = np.where(phase_w < 0.25, 1.0, -1.0)
+    out["bag_wobble"] = lowpass(wob, 2600.0) * adsr_env(len(t_w), 0.003, 0.03, 0.7, 0.03)
 
-    # 12: bag_fall
-    t = t_axis(0.24)
-    out["bag_fall"] = sine_sweep(760.0, 210.0, 0.24, exp_curve=True) * adsr_env(len(t), 0.005, 0.05, 0.7, 0.06)
+    # 12: bag_fall — iconic Digger-style fast stepped descending retro whistle-trill
+    t_f = t_axis(0.26)
+    f_fall = pulse_sweep(1080.0, 220.0, 0.26, duty=0.35, steps=14, exp_curve=True)
+    out["bag_fall"] = lowpass(f_fall, 4200.0) * adsr_env(len(t_f), 0.004, 0.04, 0.75, 0.045)
 
-    # 13: bag_break
-    t = t_axis(0.28)
-    thud = sine_sweep(170.0, 48.0, 0.16) * np.exp(-t[: int(0.16 * SR)] / 0.045)
-    clatter = bandpass(rng.normal(0.0, 1.0, len(t)), 900.0, 4200.0) * np.exp(-t / 0.06)
-    buf = np.zeros_like(t)
-    place(buf, thud, 0.0, 1.0)
-    place(buf, clatter, 0.015, 0.75)
-    place(buf, make_emerald_note(1568.0), 0.04, 0.55)
+    # 13: bag_break — crisp 8-bit chip_noise crunch + low square thump + 3 rapid coin blips
+    t_b = t_axis(0.28)
+    thud = lowpass(pulse_sweep(190.0, 58.0, 0.11, duty=0.50, steps=7), 1200.0) * np.exp(-t_axis(0.11) / 0.038)
+    crunch = bandpass(chip_noise(0.16, step_div=6, rng=rng), 600.0, 4400.0) * np.exp(-t_axis(0.16) / 0.045)
+    buf = np.zeros_like(t_b)
+    place(buf, thud, 0.0, 0.95)
+    place(buf, crunch, 0.008, 0.82)
+    for idx, hz in enumerate([1318.5, 1760.0, 2093.0]):
+        blip = lowpass(pulse_wave(hz, 0.065, 0.25), 5800.0) * np.exp(-t_axis(0.065) / 0.022)
+        place(buf, blip, 0.04 + idx * 0.042, 0.68)
     out["bag_break"] = buf
 
-    # 14: fire_shoot
-    t = t_axis(0.16)
-    sw = sine_sweep(980.0, 210.0, 0.16, exp_curve=True)
-    sq = np.sign(sw) * 0.45 + sw * 0.55
-    out["fire_shoot"] = lowpass(sq, 3200.0) * np.exp(-t / 0.055)
+    # 14: fire_shoot — punchy 80s arcade PEW! (1320 -> 240 Hz fast 25% pulse sweep)
+    t_s = t_axis(0.145)
+    pew = pulse_sweep(1320.0, 240.0, 0.145, duty=0.25, steps=0, exp_curve=True)
+    out["fire_shoot"] = lowpass(pew, 4800.0) * np.exp(-t_s / 0.048) * adsr_env(len(t_s), 0.002, 0.03, 0.6, 0.02)
 
-    # 15: fire_explode
-    t = t_axis(0.22)
-    boom = sine_sweep(240.0, 55.0, 0.18) * np.exp(-t[: int(0.18 * SR)] / 0.05)
-    noise = bandpass(rng.normal(0.0, 1.0, len(t)), 280.0, 2800.0) * np.exp(-t / 0.065)
-    buf = noise * 0.85
-    place(buf, boom, 0.0, 0.7)
+    # 15: fire_explode — retro 8-bit stepped noise pop + descending low square boom
+    t_e = t_axis(0.20)
+    boom = lowpass(pulse_sweep(260.0, 62.0, 0.16, duty=0.50, steps=8), 1600.0) * np.exp(-t_axis(0.16) / 0.048)
+    pop = bandpass(chip_noise(0.19, step_div=10, rng=rng), 380.0, 3400.0) * np.exp(-t_axis(0.19) / 0.055)
+    buf = np.zeros_like(t_e)
+    place(buf, pop, 0.0, 0.85)
+    place(buf, boom, 0.0, 0.72)
     out["fire_explode"] = buf
 
-    # 16: enemy_kill
-    t = t_axis(0.26)
-    zap = np.sign(sine_sweep(720.0, 130.0, 0.26)) * 0.5 + sine_sweep(720.0, 130.0, 0.26) * 0.5
-    out["enemy_kill"] = lowpass(zap, 2600.0) * np.exp(-t / 0.085)
+    # 16: enemy_kill — cute retro arcade bwoop-pop! (stepped square glide 880 -> 190 Hz + tiny pop)
+    t_k = t_axis(0.24)
+    bwoop = lowpass(pulse_sweep(880.0, 190.0, 0.22, duty=0.35, steps=11, exp_curve=True), 3800.0) * np.exp(-t_axis(0.22) / 0.075)
+    pop_k = lowpass(pulse_sweep(520.0, 1180.0, 0.055, duty=0.25, steps=4), 4800.0) * np.exp(-t_axis(0.055) / 0.022)
+    buf = np.zeros_like(t_k)
+    place(buf, bwoop, 0.0, 0.90)
+    place(buf, pop_k, 0.15, 0.65)
+    out["enemy_kill"] = buf
 
-    # 17: enemy_eat_bonus
-    t = t_axis(0.24)
-    gulp = sine_sweep(310.0, 1140.0, 0.24, exp_curve=True)
-    out["enemy_eat_bonus"] = (gulp + 0.3 * np.sin(2 * np.pi * 660.0 * t)) * adsr_env(len(t), 0.005, 0.06, 0.8, 0.05)
+    # 17: enemy_eat_bonus — playful rising bubbly waka-BLOOP!
+    dur_eb = 0.24
+    t_eb = t_axis(dur_eb)
+    u_eb = t_eb / dur_eb
+    step_u = np.floor(u_eb * 12.0) / 11.0
+    vibrato = 1.0 + 0.06 * np.sin(2.0 * np.pi * 28.0 * t_eb)
+    f_eb = 260.0 * ((1240.0 / 260.0) ** np.clip(step_u, 0.0, 1.0)) * vibrato
+    ph_eb = np.cumsum(f_eb / SR) % 1.0
+    bloop = np.where(ph_eb < 0.25, 1.0, -1.0)
+    out["enemy_eat_bonus"] = lowpass(bloop, 5200.0) * adsr_env(len(t_eb), 0.003, 0.04, 0.8, 0.04)
 
-    # 18: bonus_pickup
+    # 18: bonus_pickup — joyful rapid rising 8-bit power-up arpeggio trill (C5..C7)
     buf = np.zeros(int(0.42 * SR), dtype=np.float64)
-    for idx, hz in enumerate([523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98]):
-        note = (0.65 * pulse_wave(hz, 0.09, 0.25) + 0.35 * np.sin(2 * np.pi * hz * t_axis(0.09)))
-        note = lowpass(note, 3800.0) * adsr_env(len(note), 0.003, 0.02, 0.6, 0.03)
-        place(buf, note, idx * 0.052, 0.85)
+    up_notes = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98, 2093.00]
+    for idx, hz in enumerate(up_notes):
+        dur = 0.065 if idx < len(up_notes) - 1 else 0.13
+        n_s = int(round(dur * SR))
+        note = 0.72 * pulse_wave(hz, dur, 0.25) + 0.28 * triangle_wave(hz, dur)
+        note = lowpass(note, 5600.0) * adsr_env(n_s, 0.002, 0.015, 0.65, 0.022)
+        place(buf, note, idx * 0.042, 0.88)
     out["bonus_pickup"] = buf
 
-    # 19: stage_clear
-    buf = np.zeros(int(0.68 * SR), dtype=np.float64)
-    fanfare = [(523.25, 0.00, 0.10), (659.25, 0.09, 0.10), (783.99, 0.18, 0.10),
-               (1046.50, 0.27, 0.12), (783.99, 0.39, 0.10), (1046.50, 0.49, 0.22)]
-    for hz, start, dur in fanfare:
+    # 19: stage_clear — upbeat 1980s chiptune victory jingle
+    buf = np.zeros(int(0.72 * SR), dtype=np.float64)
+    lead_fanfare = [
+        (523.25, 0.00, 0.085),
+        (659.25, 0.085, 0.085),
+        (783.99, 0.17, 0.085),
+        (1046.50, 0.255, 0.11),
+        (783.99, 0.37, 0.085),
+        (1046.50, 0.46, 0.24),
+    ]
+    bass_fanfare = [
+        (261.63, 0.00, 0.16),
+        (329.63, 0.17, 0.16),
+        (392.00, 0.34, 0.11),
+        (261.63, 0.46, 0.24),
+    ]
+    for hz, start, dur in lead_fanfare:
         n_s = int(round(dur * SR))
-        w = (0.6 * pulse_wave(hz, dur, 0.25) + 0.4 * triangle_wave(hz, dur))
-        w = lowpass(w, 4200.0) * adsr_env(n_s, 0.004, 0.03, 0.7, 0.04)
-        place(buf, w, start, 0.85)
+        w = lowpass(pulse_wave(hz, dur, 0.25), 5200.0) * adsr_env(n_s, 0.003, 0.025, 0.72, 0.03)
+        place(buf, w, start, 0.82)
+    for hz, start, dur in bass_fanfare:
+        n_s = int(round(dur * SR))
+        w = lowpass(triangle_wave(hz, dur), 1800.0) * adsr_env(n_s, 0.004, 0.03, 0.75, 0.03)
+        place(buf, w, start, 0.52)
     out["stage_clear"] = buf
 
-    # 20: player_die
-    t = t_axis(0.36)
-    crunch = bandpass(rng.normal(0.0, 1.0, len(t)), 200.0, 1900.0) * np.exp(-t / 0.11)
-    drop = sine_sweep(420.0, 72.0, 0.34, exp_curve=True) * np.exp(-t[: int(0.34 * SR)] / 0.14)
-    buf = crunch * 0.65
-    place(buf, drop, 0.0, 0.9)
+    # 20: player_die — classic retro descending square-wave wah-wah-zzzt! + 8-bit crunch
+    t_d = t_axis(0.36)
+    wah = lowpass(pulse_sweep(520.0, 74.0, 0.34, duty=0.45, steps=16, exp_curve=True), 2600.0) * np.exp(-t_axis(0.34) / 0.15)
+    crunch_d = bandpass(chip_noise(0.24, step_div=12, rng=rng), 220.0, 2200.0) * np.exp(-t_axis(0.24) / 0.08)
+    buf = np.zeros_like(t_d)
+    place(buf, wah, 0.0, 0.90)
+    place(buf, crunch_d, 0.0, 0.58)
     out["player_die"] = buf
 
-    # 21: ui_click
-    t = t_axis(0.05)
-    out["ui_click"] = sine_sweep(1150.0, 580.0, 0.05) * np.exp(-t / 0.014)
+    # 21: ui_click — cute crisp 80s menu blip (988 -> 1318 Hz short 45ms pulse chirp)
+    t_u = t_axis(0.045)
+    blip = pulse_sweep(988.0, 1318.0, 0.045, duty=0.25, steps=3)
+    out["ui_click"] = lowpass(blip, 5200.0) * adsr_env(len(t_u), 0.002, 0.015, 0.55, 0.014)
 
     return out
 
@@ -231,6 +312,7 @@ def render_sequence(
     bass_notes: list[int | None],
     rng: np.random.Generator,
     lead_duty: float = 0.25,
+    lead_gate: float = 0.62,
     drums: bool = True,
 ) -> np.ndarray:
     total_steps = max(len(lead_notes), len(bass_notes))
@@ -240,71 +322,72 @@ def render_sequence(
     for i, m in enumerate(lead_notes):
         if m is None:
             continue
-        dur = step_sec * 0.78
+        dur = step_sec * lead_gate
         n_s = int(round(dur * SR))
-        w = lowpass(pulse_wave(midi_to_hz(m), dur, lead_duty), 4400.0) * adsr_env(n_s, 0.003, 0.03, 0.65, 0.025)
-        place(buf, w, i * step_sec, 0.60)
+        w = lowpass(pulse_wave(midi_to_hz(m), dur, lead_duty), 4800.0) * adsr_env(n_s, 0.002, 0.025, 0.62, 0.02)
+        place(buf, w, i * step_sec, 0.62)
 
     for i, m in enumerate(bass_notes):
         if m is None:
             continue
-        dur = step_sec * 0.88
+        dur = step_sec * 0.82
         n_s = int(round(dur * SR))
-        w = lowpass(triangle_wave(midi_to_hz(m), dur), 1400.0) * adsr_env(n_s, 0.004, 0.04, 0.75, 0.025)
+        w = lowpass(triangle_wave(midi_to_hz(m), dur), 1500.0) * adsr_env(n_s, 0.003, 0.035, 0.72, 0.022)
         place(buf, w, i * step_sec, 0.52)
 
     if drums:
         for i in range(total_steps):
             if i % 4 == 0:
-                d = 0.07
-                kick = sine_sweep(150.0, 48.0, d) * np.exp(-t_axis(d) / 0.022)
-                place(buf, kick, i * step_sec, 0.45)
+                d = 0.06
+                kick = lowpass(pulse_sweep(165.0, 52.0, d, duty=0.50, steps=6), 900.0) * np.exp(-t_axis(d) / 0.020)
+                place(buf, kick, i * step_sec, 0.42)
             elif i % 4 == 2:
-                td = t_axis(0.055)
-                snare = bandpass(rng.normal(0.0, 1.0, len(td)), 1200.0, 5200.0) * np.exp(-td / 0.016)
-                place(buf, snare, i * step_sec, 0.26)
+                d = 0.05
+                snare = bandpass(chip_noise(d, step_div=6, rng=rng), 1100.0, 5000.0) * np.exp(-t_axis(d) / 0.015)
+                place(buf, snare, i * step_sec, 0.25)
             elif i % 2 == 1:
-                td = t_axis(0.025)
-                hat = highpass(rng.normal(0.0, 1.0, len(td)), 4200.0) * np.exp(-td / 0.008)
+                d = 0.022
+                hat = highpass(chip_noise(d, step_div=3, rng=rng), 4200.0) * np.exp(-t_axis(d) / 0.007)
                 place(buf, hat, i * step_sec, 0.14)
 
     return buf
 
 
 def make_music(rng: np.random.Generator) -> dict[str, np.ndarray]:
-    # 1. mine_theme.wav: 100% original bouncy staccato 16-bit arcade melody in C minor / Dorian
-    # 16th-note step at 138 BPM = 0.1087s -> 64 steps (~6.96s) repeated x2 (~13.9s)
+    # 1. mine_theme.wav: 100% original cute, upbeat, bouncy C-major 1980s staccato synth-pop arcade tune
+    # 16th-note step at 144 BPM (~0.104s/step), 64 steps x 2 (~13.3s loop)
     lead_phrase = [
-        72, 74, 75, 72, 79, None, 77, None,
-        75, 74, 72, 74, 75, None, 72, None,
-        72, 74, 75, 77, 79, 82, 79, 77,
-        75, 74, 72, 70, 72, None, 79, None,
-        84, 82, 79, 77, 75, 77, 79, None,
-        80, 79, 77, 75, 74, 75, 74, 70,
-        72, 75, 79, 75, 77, 75, 74, 72,
-        70, 72, 74, 75, 72, None, None, None,
+        72, 76, 79, 76, 84, None, 79, None,
+        77, 76, 74, 72, 74, 79, 76, None,
+        72, 76, 79, 81, 79, 76, 74, 72,
+        74, 77, 76, 74, 72, None, 67, None,
+        76, 79, 84, 79, 81, 84, 79, None,
+        77, 81, 84, 81, 79, 76, 74, None,
+        72, 74, 76, 79, 81, 79, 76, 74,
+        72, 79, 76, 74, 72, None, None, None,
     ]
     bass_phrase = [
         48, None, 60, None, 48, None, 60, None,
-        46, None, 58, None, 46, None, 58, None,
-        44, None, 56, None, 44, None, 56, None,
-        43, None, 55, None, 48, None, 55, None,
-        48, None, 60, None, 48, None, 60, None,
-        44, None, 56, None, 46, None, 58, None,
-        48, None, 55, None, 46, None, 53, None,
+        41, None, 53, None, 43, None, 55, None,
+        48, None, 60, None, 45, None, 57, None,
+        41, None, 53, None, 43, None, 55, None,
+        48, None, 60, None, 45, None, 57, None,
+        41, None, 53, None, 43, None, 55, None,
+        48, None, 55, None, 41, None, 55, None,
         43, None, 55, None, 48, None, 55, None,
     ]
     mine_theme = render_sequence(
-        step_sec=60.0 / 138.0 / 4.0,
+        step_sec=60.0 / 144.0 / 4.0,
         lead_notes=lead_phrase * 2,
         bass_notes=bass_phrase * 2,
         rng=rng,
         lead_duty=0.25,
+        lead_gate=0.58,
         drums=True,
     )
 
     # 2. bonus_chase.wav: Rossini's public-domain William Tell Overture Galop (1829) in E major
-    # 16th-note step at 164 BPM
+    # Punchier, brighter 80s square-wave arcade tempo at 168 BPM
     wt_lead = [
         64, 64, 64, None, 64, 64, 64, None,
         64, 68, 71, None, 64, 68, 71, None,
@@ -326,16 +409,17 @@ def make_music(rng: np.random.Generator) -> dict[str, np.ndarray]:
         40, None, 52, None, 40, None, None, None,
     ]
     bonus_chase = render_sequence(
-        step_sec=60.0 / 164.0 / 4.0,
+        step_sec=60.0 / 168.0 / 4.0,
         lead_notes=wt_lead * 2,
         bass_notes=wt_bass * 2,
         rng=rng,
         lead_duty=0.50,
+        lead_gate=0.68,
         drums=True,
     )
 
     # 3. death_dirge.wav: Chopin's public-domain Funeral March (1837) opening motif in Bb minor
-    # Eighth-note grid at 76 BPM (~3.2s stinger)
+    # Crisp 80s PC-speaker / square-wave nostalgia at 78 BPM
     dirge_lead = [
         58, None, 58, None, 58, 58, 58, None,
         61, None, 60, 60, 58, 58, 57, 58,
@@ -345,11 +429,12 @@ def make_music(rng: np.random.Generator) -> dict[str, np.ndarray]:
         46, None, 53, None, 46, None, 41, None,
     ]
     death_dirge = render_sequence(
-        step_sec=60.0 / 76.0 / 2.0,
+        step_sec=60.0 / 78.0 / 2.0,
         lead_notes=dirge_lead,
         bass_notes=dirge_bass,
         rng=rng,
-        lead_duty=0.35,
+        lead_duty=0.50,
+        lead_gate=0.82,
         drums=False,
     )
 

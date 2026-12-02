@@ -55,6 +55,8 @@ class DigRenderer(
     private val popups = Array(MAX_POPUPS) { FloatingPopup() }
     private val scratchColor = Color()
     private var animClock = 0f
+    private var diggerMovePhase = 0f
+    private var lastDt = 0f
 
     fun emitFromEvents(events: List<DigEvent>, reducedMotion: Boolean) {
         for (ev in events) {
@@ -122,6 +124,7 @@ class DigRenderer(
     }
 
     fun updateVfx(dt: Float, reducedMotion: Boolean) {
+        lastDt = dt
         animClock += dt
         for (p in particles) {
             if (!p.active) continue
@@ -266,7 +269,9 @@ class DigRenderer(
 
             val isSquashed = enemy.squashedByBagId >= 0
             val flipX = enemy.dir == Direction.RIGHT
-            val frame2 = ((animClock * 9f).toInt() % 2 == 1) xor enemy.animToggle
+            val phase = animClock * 6.5f + enemy.slot * 0.37f
+            val frame2 = (phase.toInt() % 2) == 1
+            val hop = if (reducedMotion || isSquashed) 0f else kotlin.math.abs(sin(phase * kotlin.math.PI).toFloat()) * 2.2f
 
             val tex: Texture? = when {
                 isSquashed -> sprites.enemySquashed
@@ -277,7 +282,7 @@ class DigRenderer(
             if (tex != null) {
                 val drawW = if (isSquashed) 44f else 40f
                 val drawH = if (isSquashed) 24f else 40f
-                drawOrientedSprite(batch, tex, cx, cy, drawW, drawH, flipX = flipX, rotationDeg = 0f)
+                drawOrientedSprite(batch, tex, cx, cy + hop, drawW, drawH, flipX = flipX, rotationDeg = 0f)
             }
         }
 
@@ -299,11 +304,17 @@ class DigRenderer(
         } else if (p.alive) {
             val invBlink = p.invincibleTicks > 0 && ((animClock * 16f).toInt() % 2 == 0)
             if (!invBlink) {
+                val isMoving = p.x != p.prevX || p.y != p.prevY
+                if (isMoving) {
+                    diggerMovePhase += lastDt * 12f
+                }
                 val fireReady = !sim.fireball.active && sim.fireRechargeRemaining == 0
+                val treadFrame = (diggerMovePhase.toInt() % 2) == 1
                 val rigTex = when {
-                    !fireReady -> sprites.drillRigRecharging
-                    p.animToggle -> sprites.drillRigTread2
-                    else -> sprites.drillRigCharged
+                    fireReady && treadFrame -> sprites.drillRigTread2
+                    fireReady -> sprites.drillRigCharged
+                    treadFrame -> sprites.drillRigRechargingTread2 ?: sprites.drillRigRecharging
+                    else -> sprites.drillRigRecharging
                 }
                 if (rigTex != null) {
                     var flipX = false
@@ -314,7 +325,14 @@ class DigRenderer(
                         Direction.UP -> rot = 90f
                         Direction.DOWN -> rot = -90f
                     }
-                    drawOrientedSprite(batch, rigTex, pcx, pcy, 44f, 36f, flipX = flipX, rotationDeg = rot)
+                    val rumble = if (isMoving && !reducedMotion) {
+                        0.6f * sin(diggerMovePhase * 3.14f)
+                    } else {
+                        0f
+                    }
+                    val drawX = pcx + if (p.dir.isVertical()) rumble else 0f
+                    val drawY = pcy + if (p.dir.isVertical()) 0f else rumble
+                    drawOrientedSprite(batch, rigTex, drawX, drawY, 44f, 36f, flipX = flipX, rotationDeg = rot)
                 }
             }
         }

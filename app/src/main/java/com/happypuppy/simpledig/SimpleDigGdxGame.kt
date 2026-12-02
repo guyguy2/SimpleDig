@@ -146,6 +146,12 @@ class SimpleDigGdxGame(
         applyEdgeToEdgeViewport(Gdx.graphics.width, Gdx.graphics.height)
 
         Gdx.input.setCatchKey(Input.Keys.BACK, true)
+        Gdx.input.setCatchKey(Input.Keys.UP, true)
+        Gdx.input.setCatchKey(Input.Keys.DOWN, true)
+        Gdx.input.setCatchKey(Input.Keys.LEFT, true)
+        Gdx.input.setCatchKey(Input.Keys.RIGHT, true)
+        Gdx.input.setCatchKey(Input.Keys.SPACE, true)
+        Gdx.input.setCatchKey(Input.Keys.ENTER, true)
         Gdx.input.inputProcessor = inputController
     }
 

@@ -1,0 +1,23 @@
+Simple Dig brings classic 1983-inspired subterranean arcade tunneling to Android with custom 16-bit pixel art, crisp synthesized sound effects, and responsive mobile controls.
+
+Steer your armored mining rig through four underground strata, carve fresh tunnels, collect glittering emeralds, and outsmart relentless cave monsters before they corner you.
+
+CLASSIC TUNNELING ACTION
+- Sub-Cell Tunnel Carving: Dig smooth horizontal and vertical shafts across sandstone, copper, amethyst, and basalt mine layers.
+- Emerald Octave Chains: Collect glowing emeralds to score points and build 8-note ascending chime chains for an octave bonus.
+- Gold Bag Physics: Undermine treasure bags and watch them wobble before dropping. Push bags sideways, break multi-row falls into collectable gold nuggets, or crush pursuing monsters underneath.
+- Fireball Cannon & Bonus Mode: Blast enemies with your rechargeable crystal cannon, or grab the Ruby Cherry when the wave ends to turn the tables and chase fleeing foes for doubling bonus points.
+
+SMART ARCADE ENEMIES
+- Crawlers & Burrowers: Crawlers patrol open tunnels while frustrated Burrowers mutate to chew straight through solid earth on your trail.
+- Escalating Stages: Faster spawns, tighter pressure, and higher-stakes bag traps as you descend through deeper mine levels.
+
+BUILT FOR ANDROID
+- Flexible Touch Controls: Choose left 4-way Arcade D-Pad + Fire button or Swipe + Fire in Settings, plus full hardware keyboard support.
+- Custom Audio & Comfort Options: Toggle Sound Effects, Arcade Music, Haptic Feedback, and Reduced Motion independently.
+- Clean Dark-First UI: High-contrast HUD with pause, settings, and local high score tracking.
+
+100% OFFLINE & AD-FREE
+Zero ads, zero accounts, zero tracking, and zero internet permission required. Your high scores and settings stay privately on your device.
+
+Source code & feedback: https://github.com/guyguy2/SimpleDig

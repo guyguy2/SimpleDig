@@ -25,6 +25,7 @@ import com.happypuppy.simpledig.ui.ActiveSheet
 import com.happypuppy.simpledig.ui.AppBuildInfo
 import com.happypuppy.simpledig.ui.DigHudAndModals
 import com.happypuppy.simpledig.ui.GameUiPalette
+import com.happypuppy.simpledig.ui.StartupSplashController
 
 class SimpleDigGdxGame(
     private val buildInfo: AppBuildInfo,
@@ -49,6 +50,7 @@ class SimpleDigGdxGame(
     private lateinit var hudAndModals: DigHudAndModals
     private lateinit var inputController: DigInputController
 
+    private val startupSplash = StartupSplashController()
     private val frameEvents = ArrayList<DigEvent>(16)
     private val shakeOffset = FloatArray(2)
     private var visibleLeftX = 0f
@@ -138,7 +140,9 @@ class SimpleDigGdxGame(
             viewport = viewport,
             sim = simulation,
             ui = hudAndModals,
+            startupSplash = startupSplash,
             onBackPressed = { handleBackNavigation() },
+            onSplashSkipped = { audio.playUiClick() },
         ).apply {
             controlMode = hudAndModals.settings.controlMode
         }
@@ -219,30 +223,36 @@ class SimpleDigGdxGame(
         val rawDt = Gdx.graphics.deltaTime.coerceIn(0f, 0.05f)
         val effectiveReducedMotion = hudAndModals.settings.reducedMotion || systemReducedMotion
 
-        if (!hudAndModals.hasModalOpen) {
-            engine.update(rawDt)
+        if (startupSplash.isActive) {
+            startupSplash.step(rawDt, effectiveReducedMotion)
+            frameEvents.clear()
+        } else {
+            if (!hudAndModals.hasModalOpen) {
+                engine.update(rawDt)
+            }
+            frameEvents.clear()
+            simulation.drainEvents(frameEvents)
+            if (frameEvents.isNotEmpty()) {
+                audio.handleEvents(frameEvents)
+                renderer.emitFromEvents(frameEvents, effectiveReducedMotion)
+            }
         }
         audio.updateMusicForState(
             phase = simulation.phase,
             bonusActive = simulation.bonusActive,
             startBonusTimeLeft = simulation.startBonusTimeLeft,
-            modalOpen = hudAndModals.hasModalOpen,
+            modalOpen = hudAndModals.hasModalOpen || startupSplash.isActive,
         )
-
-        frameEvents.clear()
-        simulation.drainEvents(frameEvents)
-        if (frameEvents.isNotEmpty()) {
-            audio.handleEvents(frameEvents)
-            renderer.emitFromEvents(frameEvents, effectiveReducedMotion)
-        }
 
         if (simulation.highScore > savedBestScore) {
             savedBestScore = simulation.highScore
             repository.saveHighScore(savedBestScore)
         }
 
-        renderer.updateVfx(rawDt, effectiveReducedMotion)
-        audio.updateShake(rawDt, shakeOffset)
+        if (!startupSplash.isActive) {
+            renderer.updateVfx(rawDt, effectiveReducedMotion)
+            audio.updateShake(rawDt, shakeOffset)
+        }
 
         camera.position.set(
             DigRenderer.WORLD_W * 0.5f + shakeOffset[0],
@@ -262,29 +272,49 @@ class SimpleDigGdxGame(
         shapes.projectionMatrix = camera.combined
         batch.projectionMatrix = camera.combined
 
-        renderer.render(
-            shapes = shapes,
-            batch = batch,
-            font = font,
-            layout = layout,
-            sim = simulation,
-            renderAlpha = engine.renderAlpha,
-            leftX = visibleLeftX,
-            bottomY = visibleBottomY,
-            worldW = viewport.worldWidth,
-            worldH = viewport.worldHeight,
-            reducedMotion = effectiveReducedMotion,
-        )
+        if (!startupSplash.isActive || startupSplash.isRevealingUnderlying) {
+            renderer.render(
+                shapes = shapes,
+                batch = batch,
+                font = font,
+                layout = layout,
+                sim = simulation,
+                renderAlpha = engine.renderAlpha,
+                leftX = visibleLeftX,
+                bottomY = visibleBottomY,
+                worldW = viewport.worldWidth,
+                worldH = viewport.worldHeight,
+                reducedMotion = effectiveReducedMotion,
+            )
 
-        inputController.renderTouchControlsOverlay(shapes, batch, font, layout)
+            inputController.renderTouchControlsOverlay(shapes, batch, font, layout)
 
-        // Reset camera shake before HUD/modals so UI never wobbles
-        camera.position.set(DigRenderer.WORLD_W * 0.5f, DigRenderer.WORLD_H * 0.5f, 0f)
-        camera.update()
-        shapes.projectionMatrix = camera.combined
-        batch.projectionMatrix = camera.combined
+            // Reset camera shake before HUD/modals so UI never wobbles
+            camera.position.set(DigRenderer.WORLD_W * 0.5f, DigRenderer.WORLD_H * 0.5f, 0f)
+            camera.update()
+            shapes.projectionMatrix = camera.combined
+            batch.projectionMatrix = camera.combined
 
-        hudAndModals.render(shapes, batch, font, layout, simulation.hudSnapshot())
+            hudAndModals.render(shapes, batch, font, layout, simulation.hudSnapshot())
+        }
+
+        if (startupSplash.isActive) {
+            camera.position.set(DigRenderer.WORLD_W * 0.5f, DigRenderer.WORLD_H * 0.5f, 0f)
+            camera.update()
+            shapes.projectionMatrix = camera.combined
+            batch.projectionMatrix = camera.combined
+
+            hudAndModals.renderStartupSplash(
+                shapes = shapes,
+                batch = batch,
+                font = font,
+                layout = layout,
+                backdropAlpha = startupSplash.backdropAlpha,
+                contentAlpha = startupSplash.contentAlpha,
+                contentScale = startupSplash.contentScale,
+                progress = startupSplash.progress,
+            )
+        }
 
         if (!firstFrameNotified) {
             firstFrameNotified = true

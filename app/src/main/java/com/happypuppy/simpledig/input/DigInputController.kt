@@ -17,6 +17,7 @@ import com.happypuppy.simpledig.sim.GamePhase
 import com.happypuppy.simpledig.ui.DigHudAndModals
 import com.happypuppy.simpledig.ui.GameUiPalette
 import com.happypuppy.simpledig.ui.GameUiPrimitives
+import com.happypuppy.simpledig.ui.StartupSplashController
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -30,7 +31,9 @@ class DigInputController(
     private val viewport: ExtendViewport,
     private val sim: DigSimulation,
     private val ui: DigHudAndModals,
+    private val startupSplash: StartupSplashController,
     private val onBackPressed: () -> Unit,
+    private val onSplashSkipped: () -> Unit = {},
 ) : InputAdapter() {
 
     var controlMode: ControlMode = ControlMode.ARCADE_PAD
@@ -81,6 +84,12 @@ class DigInputController(
     }
 
     override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+        if (startupSplash.isActive) {
+            if (startupSplash.skip()) {
+                onSplashSkipped()
+            }
+            return true
+        }
         unproject(screenX, screenY)
         val wx = scratchVec.x
         val wy = scratchVec.y
@@ -118,6 +127,7 @@ class DigInputController(
     }
 
     override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
+        if (startupSplash.isActive) return true
         if (ui.hasModalOpen || sim.phase != GamePhase.PLAYING) return false
         unproject(screenX, screenY)
         val wx = scratchVec.x
@@ -148,6 +158,7 @@ class DigInputController(
     }
 
     override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+        if (startupSplash.isActive) return true
         if (pointer == firePointerId) {
             firePointerId = -1
             firePressed = false
@@ -170,6 +181,17 @@ class DigInputController(
         touchUp(screenX, screenY, pointer, button)
 
     override fun keyDown(keycode: Int): Boolean {
+        if (startupSplash.isActive) {
+            if (keycode == Input.Keys.BACK || keycode == Input.Keys.ESCAPE) {
+                return false
+            }
+            if (keycode == Input.Keys.ENTER || keycode == Input.Keys.SPACE || keycode == Input.Keys.DPAD_CENTER) {
+                if (startupSplash.skip()) {
+                    onSplashSkipped()
+                }
+            }
+            return true
+        }
         if (keycode == Input.Keys.BACK || keycode == Input.Keys.ESCAPE || keycode == Input.Keys.P) {
             onBackPressed()
             return true
@@ -206,6 +228,7 @@ class DigInputController(
     }
 
     override fun keyUp(keycode: Int): Boolean {
+        if (startupSplash.isActive) return true
         if (heldKeys.remove(keycode)) {
             syncKeyboardOrNone()
             return true

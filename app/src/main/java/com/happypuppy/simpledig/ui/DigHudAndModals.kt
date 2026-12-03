@@ -1,6 +1,7 @@
 package com.happypuppy.simpledig.ui
 
 import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
@@ -53,8 +54,26 @@ class DigHudAndModals(
     private var fullW = DigRenderer.WORLD_W
     private var fullH = DigRenderer.WORLD_H
 
+    private val splashBgColor = Color(GameUiPalette.BG_CANVAS)
+    private val splashCyanColor = Color(GameUiPalette.ACCENT_PRIMARY)
+    private val splashAmberColor = Color(GameUiPalette.ACCENT_WARN)
+    private val splashSurfaceColor = Color(GameUiPalette.SURFACE_ELEVATED)
+    private val splashTextPrimary = Color(GameUiPalette.TEXT_PRIMARY)
+    private val splashTextSecondary = Color(GameUiPalette.TEXT_SECONDARY)
+
     private val logoTexture: Texture? = run {
         val f = Gdx.files.internal("images/happy_puppy_logo.png")
+        if (f.exists()) {
+            Texture(f).apply {
+                setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+            }
+        } else {
+            null
+        }
+    }
+
+    private val mascotTexture: Texture? = run {
+        val f = Gdx.files.internal("images/happy_puppy_mascot.png")
         if (f.exists()) {
             Texture(f).apply {
                 setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
@@ -578,7 +597,132 @@ class DigHudAndModals(
         batch.end()
     }
 
+    fun renderStartupSplash(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        backdropAlpha: Float,
+        contentAlpha: Float,
+        contentScale: Float,
+        progress: Float,
+    ) {
+        val bgAlpha = backdropAlpha.coerceIn(0f, 1f)
+        val fgAlpha = contentAlpha.coerceIn(0f, 1f)
+        if (bgAlpha <= 0.001f && fgAlpha <= 0.001f) return
+
+        val cx = DigRenderer.WORLD_W * 0.5f
+        val scale = contentScale.coerceIn(0.85f, 1.05f)
+
+        val mascotY = 398f
+        val studioTitleY = 302f
+        val presentsY = 272f
+        val dividerY = 248f
+        val gameTitleY = 206f
+        val taglineY = 166f
+        val barW = 240f
+        val barH = 5f
+        val barY = 104f
+        val skipHintY = 68f
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+
+        if (bgAlpha > 0.001f) {
+            splashBgColor.set(GameUiPalette.BG_CANVAS).apply { a = bgAlpha }
+            shapes.color = splashBgColor
+            shapes.rect(leftX, bottomY, fullW, fullH)
+        }
+
+        if (fgAlpha > 0.001f) {
+            // Cyan and warm amber ambient halos behind the Happy Puppy mascot
+            splashCyanColor.set(GameUiPalette.ACCENT_PRIMARY).apply { a = 0.07f * fgAlpha }
+            shapes.color = splashCyanColor
+            shapes.circle(cx, mascotY, 96f * scale, 36)
+            splashAmberColor.set(GameUiPalette.ACCENT_WARN).apply { a = 0.13f * fgAlpha }
+            shapes.color = splashAmberColor
+            shapes.circle(cx, mascotY, 66f * scale, 32)
+
+            // Cyan divider pill between studio credit and game title
+            splashCyanColor.set(GameUiPalette.ACCENT_PRIMARY).apply { a = 0.78f * fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes = shapes,
+                x = cx - 32f,
+                y = dividerY - 1.5f,
+                w = 64f,
+                h = 3f,
+                radius = 1.5f,
+                color = splashCyanColor,
+            )
+
+            // Bottom progress track + fill
+            splashSurfaceColor.set(GameUiPalette.SURFACE_ELEVATED).apply { a = fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes = shapes,
+                x = cx - barW * 0.5f,
+                y = barY,
+                w = barW,
+                h = barH,
+                radius = barH * 0.5f,
+                color = splashSurfaceColor,
+            )
+            val clampedProgress = progress.coerceIn(0f, 1f)
+            val fillW = (barW * clampedProgress).coerceAtLeast(if (clampedProgress > 0f) barH else 0f)
+            if (fillW > 0f) {
+                splashAmberColor.set(GameUiPalette.ACCENT_WARN).apply { a = fgAlpha }
+                GameUiPrimitives.drawRoundedRectFilled(
+                    shapes = shapes,
+                    x = cx - barW * 0.5f,
+                    y = barY,
+                    w = fillW,
+                    h = barH,
+                    radius = barH * 0.5f,
+                    color = splashAmberColor,
+                )
+            }
+        }
+        shapes.end()
+
+        if (fgAlpha <= 0.001f) return
+
+        splashTextPrimary.set(GameUiPalette.TEXT_PRIMARY).apply { a = fgAlpha }
+        splashTextSecondary.set(GameUiPalette.TEXT_SECONDARY).apply { a = fgAlpha }
+        splashAmberColor.set(GameUiPalette.ACCENT_WARN).apply { a = fgAlpha }
+
+        batch.begin()
+        val tex = mascotTexture
+        if (tex != null) {
+            val aspect = tex.width.toFloat() / tex.height.coerceAtLeast(1).toFloat()
+            val drawW = 192f * scale
+            val drawH = drawW / aspect
+            batch.setColor(1f, 1f, 1f, fgAlpha)
+            batch.draw(tex, cx - drawW * 0.5f, mascotY - drawH * 0.5f, drawW, drawH)
+            batch.setColor(1f, 1f, 1f, 1f)
+        }
+
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "HAPPY PUPPY APPS", cx, studioTitleY, 0.56f, splashTextPrimary,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "PRESENTS", cx, presentsY, 0.36f, splashTextSecondary,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "SIMPLE DIG", cx, gameTitleY, 0.92f, splashAmberColor,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "CARVE TUNNELS. DROP BAGS. GUARD THE GOLD.", cx, taglineY, 0.38f, splashTextSecondary,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "TAP TO SKIP", cx, skipHintY, 0.34f, splashTextSecondary,
+        )
+        batch.end()
+
+        font.data.setScale(1f)
+        font.color = Color.WHITE
+    }
+
     fun dispose() {
         logoTexture?.dispose()
+        mascotTexture?.dispose()
     }
 }

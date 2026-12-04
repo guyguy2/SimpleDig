@@ -353,6 +353,49 @@ def render_sequence(
     return buf
 
 
+def render_timed_melody(
+    unit_sec: float,
+    lead_events: list[tuple[int | None, float]],
+    bass_events: list[tuple[int | None, float]],
+    lead_duty: float = 0.50,
+    lead_gap_sec: float = 0.055,
+    bass_gap_sec: float = 0.075,
+) -> np.ndarray:
+    """Render variable-duration lead and bass events using the chiptune synth timbre."""
+    total_units = max(
+        sum(u for _, u in lead_events),
+        sum(u for _, u in bass_events),
+    )
+    total_samples = int(round(total_units * unit_sec * SR))
+    buf = np.zeros(total_samples, dtype=np.float64)
+
+    cursor = 0.0
+    for m, units in lead_events:
+        span = units * unit_sec
+        if m is not None:
+            dur = max(unit_sec * 0.72, span - lead_gap_sec)
+            n_s = int(round(dur * SR))
+            w = lowpass(pulse_wave(midi_to_hz(m), dur, lead_duty), 4800.0) * adsr_env(
+                n_s, 0.002, 0.025, 0.62, 0.02
+            )
+            place(buf, w, cursor, 0.62)
+        cursor += span
+
+    cursor = 0.0
+    for m, units in bass_events:
+        span = units * unit_sec
+        if m is not None:
+            dur = max(unit_sec * 0.72, span - bass_gap_sec)
+            n_s = int(round(dur * SR))
+            w = lowpass(triangle_wave(midi_to_hz(m), dur), 1500.0) * adsr_env(
+                n_s, 0.003, 0.035, 0.72, 0.022
+            )
+            place(buf, w, cursor, 0.52)
+        cursor += span
+
+    return buf
+
+
 def make_music(rng: np.random.Generator) -> dict[str, np.ndarray]:
     # 1. mine_theme.wav: 100% original cute, upbeat, bouncy C-major 1980s staccato synth-pop arcade tune
     # 16th-note step at 144 BPM (~0.104s/step), 64 steps x 2 (~13.3s loop)
@@ -418,24 +461,37 @@ def make_music(rng: np.random.Generator) -> dict[str, np.ndarray]:
         drums=True,
     )
 
-    # 3. death_dirge.wav: Chopin's public-domain Funeral March (1837) opening motif in Bb minor
-    # Crisp 80s PC-speaker / square-wave nostalgia at 78 BPM
+    # 3. death_dirge.wav: Chopin's public-domain Funeral March (1837) in C minor
+    # Same 80s square-wave lead + triangle bass timbre, exact original RIP tune at 84 BPM
     dirge_lead = [
-        58, None, 58, None, 58, 58, 58, None,
-        61, None, 60, 60, 58, 58, 57, 58,
+        (None, 1),   # brief pause so player_die crunch lands cleanly
+        (60, 6),     # C4  - beat 1 (quarter)
+        (60, 4),     # C4  - beat 2 (long)
+        (60, 2),     # C4  - beat 2 (short)
+        (60, 6),     # C4  - beat 3 (quarter)
+        (63, 4),     # Eb4 - beat 4 (long)
+        (62, 2),     # D4  - beat 4 (short)
+        (62, 4),     # D4  - beat 5 (long)
+        (60, 2),     # C4  - beat 5 (short)
+        (60, 4),     # C4  - beat 6 (long)
+        (59, 2),     # B3  - beat 6 (short)
+        (60, 10),    # C4  - beats 7-8 (held tonic resolution)
     ]
     dirge_bass = [
-        46, None, 53, None, 46, None, 53, None,
-        46, None, 53, None, 46, None, 41, None,
+        (None, 1),
+        (48, 6),     # C3 - beat 1
+        (55, 6),     # G3 - beat 2
+        (48, 6),     # C3 - beat 3
+        (55, 6),     # G3 - beat 4
+        (48, 6),     # C3 - beat 5
+        (43, 6),     # G2 - beat 6 (dominant under B3)
+        (48, 10),    # C3 - beats 7-8 resolution
     ]
-    death_dirge = render_sequence(
-        step_sec=60.0 / 78.0 / 2.0,
-        lead_notes=dirge_lead,
-        bass_notes=dirge_bass,
-        rng=rng,
+    death_dirge = render_timed_melody(
+        unit_sec=60.0 / 84.0 / 6.0,
+        lead_events=dirge_lead,
+        bass_events=dirge_bass,
         lead_duty=0.50,
-        lead_gate=0.82,
-        drums=False,
     )
 
     return {

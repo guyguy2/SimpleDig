@@ -45,7 +45,7 @@ object DigConstants {
     const val BONUS_STROBE_TICKS: Int = 20
 
     const val DEATH_ANIM_TICKS: Int = 12
-    const val DEATH_TOMBSTONE_TICKS: Int = 24
+    const val DEATH_TOMBSTONE_TICKS: Int = 60
     const val LEVEL_COMPLETE_TICKS: Int = 25
 }
 

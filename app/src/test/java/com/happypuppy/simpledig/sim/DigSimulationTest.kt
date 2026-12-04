@@ -225,4 +225,11 @@ class DigSimulationTest {
         assertTrue(alpha2 > alpha1)
         assertEquals(0L, sim.tickCount)
     }
+
+    @Test
+    fun `PLAYER_DYING sequence lasts long enough for full RIP dirge to play`() {
+        val totalDeathSec =
+            (DigConstants.DEATH_ANIM_TICKS + DigConstants.DEATH_TOMBSTONE_TICKS) * DigConstants.LOGICAL_TICK_SEC
+        assertTrue("Expected death sequence >= 5.60s, was $totalDeathSec", totalDeathSec >= 5.60f)
+    }
 }

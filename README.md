@@ -14,7 +14,7 @@ A 16-bit libGDX (Kotlin) spiritual successor to Windmill Software's 1983 *Digger
 
 ## Features & 1983 Digger Parity
 
-- **Pure-Kotlin Simulation (`sim/`):** `15 x 10` grid (`20 x 18` sub-units/cell, `12.5 Hz` logical ticks interpolated at `60 FPS`), zero `android.*` or `com.badlogic.gdx.*` imports, backed by 31 deterministic JVM unit tests.
+- **Pure-Kotlin Simulation (`sim/`):** `15 x 10` grid (`20 x 18` sub-units/cell, `12.5 Hz` logical ticks interpolated at `60 FPS`), zero `android.*` or `com.badlogic.gdx.*` imports, backed by deterministic JVM unit tests.
 - **16-Bit Sub-Cell Tunnel Carving (`TunnelField`):** Exact `0xFFFF` cell bitmask clearing (`0x001F` horizontal slices, `0x0FC0` vertical slices, `0x2000` center flag, `0x0FDF` bag support) rendered via dirty-cell `Pixmap` updates over 4 custom soil strata (`sandstone`, `copper`, `amethyst`, `basalt`).
 - **Gold Bag Physics:** `15`-tick wobble delay, vertical player-under-bag anti-wobble guard, instant shaft drop when pushed off an edge, `1`-row intact drop vs `>= 2`-row gold break (`+500` pts), horizontal chain pushes, monster scaring & crushing (`+250` pts), and undercut gold collapse acceleration (`goldTime - 10`).
 - **Emeralds & Octave Chains:** `+25` pts per emerald with an 8-note ascending C5-C6 chime chain (`emOctTime = 9` ticks) awarding a `+250` octave bonus.

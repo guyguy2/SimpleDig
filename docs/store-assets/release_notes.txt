@@ -1,6 +1,2 @@
-Initial release of Simple Dig (1.0.0):
-- 16-bit underground arcade digging across 4 soil strata
-- Emerald octave chains, gold bag physics, fireballs, and Ruby Cherry bonus mode
-- Crawlers and earth-digging Burrowers with level-scaled challenge
-- Arcade D-Pad + Fire, Swipe + Fire, and keyboard controls
-- 100% offline with zero ads or tracking
+What's new in 1.0.2:
+- Updated the game-over melody to match the classic 1983 arcade Funeral March theme

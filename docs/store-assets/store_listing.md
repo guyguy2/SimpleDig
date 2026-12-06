@@ -1,4 +1,4 @@
-# Simple Dig - Google Play Store Listing & App Content Reference (`en-US`)
+# Retro Digger - Google Play Store Listing & App Content Reference (`en-US`)
 
 - **Package:** `com.happypuppy.simpledig`
 - **App type:** Game · Free
@@ -11,9 +11,9 @@
 
 ## 1. Main Store Listing (`en-US`)
 
-### App name (10 / 30 chars)
+### App name (12 / 30 chars)
 ```text
-Simple Dig
+Retro Digger
 ```
 
 ### Short description (78 / 80 chars)
@@ -22,7 +22,7 @@ See `short_desc.txt`.
 ### Full description (~1,640 / 4,000 chars)
 See `full_desc.txt`.
 
-### Release notes for `1.0.0 (1)` (~310 / 500 chars)
+### Release notes for `1.0.3 (4)` (~140 / 500 chars)
 See `release_notes.txt`.
 
 ---

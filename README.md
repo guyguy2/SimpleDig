@@ -1,4 +1,4 @@
-# Simple Dig
+# Retro Digger
 
 A 16-bit libGDX (Kotlin) spiritual successor to Windmill Software's 1983 *Digger*, built with deterministic pure-Kotlin gameplay mechanics, custom SNES/Neo-Geo pixel art, peak-normalized synthesized WAV audio, and HappyPuppyApps Option A dark-first UI.
 

@@ -1,2 +1,3 @@
-What's new in 1.0.2:
-- Updated the game-over melody to match the classic 1983 arcade Funeral March theme
+What's new in 1.0.3 (4):
+- Renamed to Retro Digger across launcher icon, title screen, and store listing
+- Updated feature graphic and title/about screenshots

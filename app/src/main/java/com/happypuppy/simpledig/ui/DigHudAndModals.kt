@@ -372,7 +372,7 @@ class DigHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SIMPLE DIG", cx, modalCard.y + 266f, 0.90f, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RETRO DIGGER", cx, modalCard.y + 266f, 0.86f, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "CARVE TUNNELS. DROP BAGS. GUARD THE GOLD.", cx, modalCard.y + 224f, 0.35f, GameUiPalette.TEXT_SECONDARY)
         val hint = if (settings.controlMode == ControlMode.ARCADE_PAD) {
             "LEFT D-PAD TO DIG  |  RIGHT FIRE BUTTON TO BLAST"
@@ -556,7 +556,7 @@ class DigHudAndModals(
         if (logoTexture != null) {
             batch.draw(logoTexture, cx - 36f, modalCard.y + 286f, 72f, 72f)
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SIMPLE DIG", cx, modalCard.y + 260f, 0.68f, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RETRO DIGGER", cx, modalCard.y + 260f, 0.64f, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "v${buildInfo.versionName} (${buildInfo.versionCode}) - HAPPYPUPPYAPPS",
@@ -707,7 +707,7 @@ class DigHudAndModals(
             batch, font, layout, "PRESENTS", cx, presentsY, 0.36f, splashTextSecondary,
         )
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "SIMPLE DIG", cx, gameTitleY, 0.92f, splashAmberColor,
+            batch, font, layout, "RETRO DIGGER", cx, gameTitleY, 0.86f, splashAmberColor,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "CARVE TUNNELS. DROP BAGS. GUARD THE GOLD.", cx, taglineY, 0.38f, splashTextSecondary,

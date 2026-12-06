@@ -1,4 +1,4 @@
-Simple Dig brings classic 1983-inspired subterranean arcade tunneling to Android with custom 16-bit pixel art, crisp synthesized sound effects, and responsive mobile controls.
+Retro Digger brings classic 1983-inspired subterranean arcade tunneling to Android with custom 16-bit pixel art, crisp synthesized sound effects, and responsive mobile controls.
 
 Steer your armored mining rig through four underground strata, carve fresh tunnels, collect glittering emeralds, and outsmart relentless cave monsters before they corner you.
 

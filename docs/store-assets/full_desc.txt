@@ -1,5 +1,7 @@
 Retro Digger brings classic 1983-inspired subterranean arcade tunneling to Android with custom 16-bit pixel art, crisp synthesized sound effects, and responsive mobile controls.
 
+100% offline-first and ad-free - no ads, no accounts, and no internet required.
+
 Steer your armored mining rig through four underground strata, carve fresh tunnels, collect glittering emeralds, and outsmart relentless cave monsters before they corner you.
 
 CLASSIC TUNNELING ACTION

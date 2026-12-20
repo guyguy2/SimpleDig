@@ -1,5 +1,7 @@
 # Retro Digger
 
+Play display name: **Retro Digger** (repo: `simple-dig`, package: `com.happypuppy.simpledig`).
+
 A 16-bit libGDX (Kotlin) spiritual successor to Windmill Software's 1983 *Digger*, built with deterministic pure-Kotlin gameplay mechanics, custom SNES/Neo-Geo pixel art, peak-normalized synthesized WAV audio, and HappyPuppyApps Option A dark-first UI.
 
 ## Screenshots
@@ -48,7 +50,7 @@ simple-dig/
 │   ├── process_sprites.py       # Alpha-cut, interior cutout, 2px despill, contact sheet
 │   └── generate_sfx.py          # 21 SFX + 3 BGM WAV synthesis
 ├── screenshots/                 # Verified Pixel_10 captures
-├── DESIGN_PLAN.md
+├── docs/archive/DESIGN_PLAN.md
 └── LICENSE                      # MIT License
 ```
 

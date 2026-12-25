@@ -15,6 +15,8 @@ import com.happypuppy.simpledig.sim.DigSimulation
 import com.happypuppy.simpledig.sim.Direction
 import com.happypuppy.simpledig.sim.GamePhase
 import com.happypuppy.simpledig.ui.DigHudAndModals
+import com.happypuppy.simpledig.ui.DigUiLayout
+import com.happypuppy.simpledig.ui.DigUiTypography
 import com.happypuppy.simpledig.ui.GameUiPalette
 import com.happypuppy.simpledig.ui.GameUiPrimitives
 import com.happypuppy.simpledig.ui.StartupSplashController
@@ -329,8 +331,8 @@ class DigInputController(
         val labelColor = if (snap.fireReady) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
-            if (snap.fireReady) "FIRE" else "WAIT",
-            fireCenterX, fireCenterY, 0.44f, labelColor,
+            if (snap.fireReady) DigUiLayout.FireButton.READY_TEXT else DigUiLayout.FireButton.WAIT_TEXT,
+            fireCenterX, fireCenterY, DigUiTypography.FIRE_BUTTON, labelColor,
         )
         batch.end()
     }
@@ -338,9 +340,9 @@ class DigInputController(
     companion object {
         private const val DPAD_RADIUS = 56f
         private const val DPAD_DEADZONE = 12f
-        private const val FIRE_OUTER_RADIUS = 46f
-        private const val FIRE_INNER_RADIUS = 38f
-        private const val FIRE_HIT_RADIUS = 56f
+        private const val FIRE_OUTER_RADIUS = DigUiLayout.FireButton.OUTER_RADIUS
+        private const val FIRE_INNER_RADIUS = DigUiLayout.FireButton.INNER_RADIUS
+        private const val FIRE_HIT_RADIUS = DigUiLayout.FireButton.HIT_RADIUS
         private const val SWIPE_THRESHOLD = 18f
 
         private val PAD_BASE_COLOR = Color(0.067f, 0.094f, 0.173f, 0.78f)

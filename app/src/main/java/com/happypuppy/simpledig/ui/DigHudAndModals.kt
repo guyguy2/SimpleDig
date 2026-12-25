@@ -84,24 +84,6 @@ class DigHudAndModals(
     }
 
     private val pauseBtnRect = HitRect()
-    private val modalCard = HitRect()
-    private val primaryBtn = HitRect()
-    private val secondaryBtn = HitRect()
-    private val tertiaryBtn = HitRect()
-
-    // Settings rows
-    private val soundRowRect = HitRect()
-    private val musicRowRect = HitRect()
-    private val hapticsRowRect = HitRect()
-    private val controlsRowRect = HitRect()
-    private val reducedMotionRowRect = HitRect()
-    private val resetBestRowRect = HitRect()
-    private val aboutRowRect = HitRect()
-    private val closeSheetBtnRect = HitRect()
-
-    // About buttons
-    private val privacyBtnRect = HitRect()
-    private val rateBtnRect = HitRect()
 
     val hasModalOpen: Boolean
         get() = activeSheet != ActiveSheet.NONE
@@ -111,6 +93,14 @@ class DigHudAndModals(
         bottomY = visibleBottomY
         fullW = worldW
         fullH = worldH
+        val safeRight = leftX + fullW - DigUiLayout.Hud.SAFE_INSET_X
+        val hudY = bottomY + fullH - DigRenderer.HUD_HEIGHT
+        pauseBtnRect.set(
+            safeRight - DigUiLayout.Hud.PAUSE_BTN_W,
+            hudY + DigUiLayout.Hud.PAUSE_BTN_OFFSET_Y,
+            DigUiLayout.Hud.PAUSE_BTN_W,
+            DigUiLayout.Hud.PAUSE_BTN_H,
+        )
     }
 
     fun closeSheet() {
@@ -126,8 +116,8 @@ class DigHudAndModals(
     ) {
         val topY = bottomY + fullH
         val hudY = topY - DigRenderer.HUD_HEIGHT
-        val safeLeft = leftX + 28f
-        val safeRight = leftX + fullW - 28f
+        val safeLeft = leftX + DigUiLayout.Hud.SAFE_INSET_X
+        val safeRight = leftX + fullW - DigUiLayout.Hud.SAFE_INSET_X
 
         // 1. Top HUD Bar
         GameUiPrimitives.enableAlphaBlend()
@@ -138,10 +128,10 @@ class DigHudAndModals(
         shapes.rect(leftX, hudY, fullW, 2f)
 
         // Lives icons (mini excavator badges, max 5)
-        val livesStartX = 560f
-        val lifeCenterY = hudY + 26f
+        val livesStartX = DigUiLayout.Hud.LIVES_START_X
+        val lifeCenterY = hudY + DigUiLayout.Hud.LIFE_CENTER_OFFSET_Y
         for (i in 0 until DigConstants.MAX_LIVES) {
-            val mx = livesStartX + i * 24f
+            val mx = livesStartX + i * DigUiLayout.Hud.LIVES_STEP_X
             if (i < snap.lives) {
                 shapes.color = GameUiPalette.ACCENT_WARN
                 shapes.rect(mx, lifeCenterY - 6f, 13f, 9f)
@@ -156,42 +146,48 @@ class DigHudAndModals(
         }
 
         // Pause button (>= 48x48 virtual units)
-        pauseBtnRect.set(safeRight - 92f, hudY + 2f, 92f, 48f)
+        pauseBtnRect.set(
+            safeRight - DigUiLayout.Hud.PAUSE_BTN_W,
+            hudY + DigUiLayout.Hud.PAUSE_BTN_OFFSET_Y,
+            DigUiLayout.Hud.PAUSE_BTN_W,
+            DigUiLayout.Hud.PAUSE_BTN_H,
+        )
         if (snap.phase == GamePhase.PLAYING || snap.phase == GamePhase.PLAYER_DYING) {
             GameUiPrimitives.drawButtonFilled(shapes, pauseBtnRect, GameUiPalette.SURFACE_ELEVATED, 10f)
         }
         shapes.end()
 
+        val textY = hudY + DigUiLayout.Hud.TEXT_OFFSET_Y
         batch.begin()
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
             "SCORE ${snap.score}",
-            safeLeft, hudY + 27f, 0.50f, GameUiPalette.TEXT_PRIMARY,
+            safeLeft, textY, DigUiTypography.HUD_SCORE, GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
             "HI ${snap.highScore}",
-            safeLeft + 190f, hudY + 27f, 0.44f, GameUiPalette.TEXT_SECONDARY,
+            safeLeft + DigUiLayout.Hud.HI_SCORE_OFFSET_X, textY, DigUiTypography.HUD_META, GameUiPalette.TEXT_SECONDARY,
         )
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
             "LEVEL ${snap.level}",
-            395f, hudY + 27f, 0.44f, GameUiPalette.ACCENT_PRIMARY,
+            DigUiLayout.Hud.LEVEL_X, textY, DigUiTypography.HUD_META, GameUiPalette.ACCENT_PRIMARY,
         )
         if (snap.bonusActive) {
             GameUiPrimitives.drawLeftText(
                 batch, font, layout,
                 "BONUS!",
-                700f, hudY + 27f, 0.44f, GameUiPalette.ACCENT_DANGER,
+                DigUiLayout.Hud.BONUS_X, textY, DigUiTypography.HUD_META, GameUiPalette.ACCENT_DANGER,
             )
         }
         if (snap.phase == GamePhase.PLAYING || snap.phase == GamePhase.PLAYER_DYING) {
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout,
-                "PAUSE",
+                DigUiLayout.Hud.PAUSE_TEXT,
                 pauseBtnRect.x + pauseBtnRect.w * 0.5f,
                 pauseBtnRect.y + pauseBtnRect.h * 0.5f,
-                0.42f,
+                DigUiTypography.HUD_PAUSE,
                 GameUiPalette.TEXT_PRIMARY,
             )
         }
@@ -212,26 +208,27 @@ class DigHudAndModals(
     fun handleTouchDown(wx: Float, wy: Float, phase: GamePhase): Boolean {
         when (activeSheet) {
             ActiveSheet.SETTINGS -> {
+                val s = DigUiLayout.Settings
                 when {
-                    soundRowRect.contains(wx, wy) -> {
+                    s.soundRow.contains(wx, wy) -> {
                         val next = settings.copy(soundEnabled = !settings.soundEnabled)
                         settings = next
                         onUpdateSettings(next)
                         onUiClick()
                     }
-                    musicRowRect.contains(wx, wy) -> {
+                    s.musicRow.contains(wx, wy) -> {
                         val next = settings.copy(musicEnabled = !settings.musicEnabled)
                         settings = next
                         onUpdateSettings(next)
                         onUiClick()
                     }
-                    hapticsRowRect.contains(wx, wy) -> {
+                    s.hapticsRow.contains(wx, wy) -> {
                         val next = settings.copy(hapticsEnabled = !settings.hapticsEnabled)
                         settings = next
                         onUpdateSettings(next)
                         onUiClick()
                     }
-                    controlsRowRect.contains(wx, wy) -> {
+                    s.controlsRow.contains(wx, wy) -> {
                         val nextMode = if (settings.controlMode == ControlMode.ARCADE_PAD) {
                             ControlMode.SWIPE_FIRE
                         } else {
@@ -242,21 +239,21 @@ class DigHudAndModals(
                         onUpdateSettings(next)
                         onUiClick()
                     }
-                    reducedMotionRowRect.contains(wx, wy) -> {
+                    s.reducedMotionRow.contains(wx, wy) -> {
                         val next = settings.copy(reducedMotion = !settings.reducedMotion)
                         settings = next
                         onUpdateSettings(next)
                         onUiClick()
                     }
-                    resetBestRowRect.contains(wx, wy) -> {
+                    s.resetBestRow.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.CONFIRM_RESET_BEST
                     }
-                    aboutRowRect.contains(wx, wy) -> {
+                    s.aboutRow.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.ABOUT
                     }
-                    closeSheetBtnRect.contains(wx, wy) || !modalCard.contains(wx, wy) -> {
+                    s.doneBtn.contains(wx, wy) || !s.card.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.NONE
                     }
@@ -264,16 +261,17 @@ class DigHudAndModals(
                 return true
             }
             ActiveSheet.ABOUT -> {
+                val a = DigUiLayout.About
                 when {
-                    privacyBtnRect.contains(wx, wy) -> {
+                    a.privacyBtn.contains(wx, wy) -> {
                         onUiClick()
                         onOpenPrivacyPolicy()
                     }
-                    rateBtnRect.contains(wx, wy) -> {
+                    a.rateBtn.contains(wx, wy) -> {
                         onUiClick()
                         onRateApp()
                     }
-                    closeSheetBtnRect.contains(wx, wy) || !modalCard.contains(wx, wy) -> {
+                    a.backBtn.contains(wx, wy) || !a.card.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
@@ -281,13 +279,14 @@ class DigHudAndModals(
                 return true
             }
             ActiveSheet.CONFIRM_RESET_BEST -> {
+                val c = DigUiLayout.ConfirmReset
                 when {
-                    secondaryBtn.contains(wx, wy) -> {
+                    c.resetBtn.contains(wx, wy) -> {
                         onUiClick()
                         onResetHighScore()
                         activeSheet = ActiveSheet.SETTINGS
                     }
-                    primaryBtn.contains(wx, wy) || !modalCard.contains(wx, wy) -> {
+                    c.cancelBtn.contains(wx, wy) || !c.card.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
@@ -305,12 +304,13 @@ class DigHudAndModals(
 
         when (phase) {
             GamePhase.READY -> {
+                val r = DigUiLayout.Ready
                 when {
-                    primaryBtn.contains(wx, wy) -> {
+                    r.startBtn.contains(wx, wy) -> {
                         onUiClick()
                         onStartGame()
                     }
-                    secondaryBtn.contains(wx, wy) -> {
+                    r.settingsBtn.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
@@ -318,16 +318,17 @@ class DigHudAndModals(
                 return true
             }
             GamePhase.PAUSED -> {
+                val p = DigUiLayout.Paused
                 when {
-                    primaryBtn.contains(wx, wy) -> {
+                    p.resumeBtn.contains(wx, wy) -> {
                         onUiClick()
                         onResumeGame()
                     }
-                    secondaryBtn.contains(wx, wy) -> {
+                    p.settingsBtn.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
-                    tertiaryBtn.contains(wx, wy) -> {
+                    p.restartBtn.contains(wx, wy) -> {
                         onUiClick()
                         onRestartGame()
                     }
@@ -335,12 +336,13 @@ class DigHudAndModals(
                 return true
             }
             GamePhase.GAME_OVER -> {
+                val g = DigUiLayout.GameOver
                 when {
-                    primaryBtn.contains(wx, wy) -> {
+                    g.playAgainBtn.contains(wx, wy) -> {
                         onUiClick()
                         onStartGame()
                     }
-                    secondaryBtn.contains(wx, wy) -> {
+                    g.mainMenuBtn.contains(wx, wy) -> {
                         onUiClick()
                         onReturnToTitle()
                     }
@@ -359,31 +361,28 @@ class DigHudAndModals(
         layout: GlyphLayout,
         snap: HudSnapshot,
     ) {
-        val cx = DigRenderer.WORLD_W * 0.5f
-        val cy = (DigRenderer.WORLD_H - DigRenderer.HUD_HEIGHT) * 0.5f + 8f
-        modalCard.set(cx - 210f, cy - 154f, 420f, 308f)
-        primaryBtn.set(cx - 170f, modalCard.y + 78f, 340f, 52f)
-        secondaryBtn.set(cx - 170f, modalCard.y + 18f, 340f, 48f)
+        val r = DigUiLayout.Ready
+        val cx = DigUiLayout.WORLD_CX
 
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, r.card, GameUiPalette.ACCENT_WARN)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, primaryBtn, GameUiPalette.ACCENT_WARN, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, secondaryBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, r.startBtn, GameUiPalette.ACCENT_WARN, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, r.settingsBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RETRO DIGGER", cx, modalCard.y + 266f, 0.86f, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "CARVE TUNNELS. DROP BAGS. GUARD THE GOLD.", cx, modalCard.y + 224f, 0.35f, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, r.TITLE_TEXT, cx, r.TITLE_Y, DigUiTypography.TITLE_HERO, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, r.TAGLINE_TEXT, cx, r.TAGLINE_Y, DigUiTypography.BODY_SUBTITLE, GameUiPalette.TEXT_SECONDARY)
         val hint = if (settings.controlMode == ControlMode.ARCADE_PAD) {
-            "LEFT D-PAD TO DIG  |  RIGHT FIRE BUTTON TO BLAST"
+            r.HINT_ARCADE_PAD
         } else {
-            "SWIPE ANYWHERE TO TURN  |  TAP FIRE TO BLAST"
+            r.HINT_SWIPE_FIRE
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, hint, cx, modalCard.y + 188f, 0.34f, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORE: ${snap.highScore}", cx, modalCard.y + 154f, 0.44f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, hint, cx, r.HINT_Y, DigUiTypography.HINT_CAPTION, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORE: ${snap.highScore}", cx, r.HIGH_SCORE_Y, DigUiTypography.MODAL_STAT, GameUiPalette.TEXT_PRIMARY)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "START DIGGING", cx, primaryBtn.y + 26f, 0.54f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS & ABOUT", cx, secondaryBtn.y + 24f, 0.46f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, r.START_TEXT, r.startBtn.centerX, r.startBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, r.SETTINGS_TEXT, r.settingsBtn.centerX, r.settingsBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -394,26 +393,22 @@ class DigHudAndModals(
         layout: GlyphLayout,
         snap: HudSnapshot,
     ) {
-        val cx = DigRenderer.WORLD_W * 0.5f
-        val cy = (DigRenderer.WORLD_H - DigRenderer.HUD_HEIGHT) * 0.5f
-        modalCard.set(cx - 200f, cy - 148f, 400f, 296f)
-        primaryBtn.set(cx - 164f, modalCard.y + 138f, 328f, 52f)
-        secondaryBtn.set(cx - 164f, modalCard.y + 78f, 328f, 48f)
-        tertiaryBtn.set(cx - 164f, modalCard.y + 18f, 328f, 48f)
+        val p = DigUiLayout.Paused
+        val cx = DigUiLayout.WORLD_CX
 
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, p.card, GameUiPalette.ACCENT_PRIMARY)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, primaryBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, secondaryBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, tertiaryBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, p.resumeBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, p.settingsBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, p.restartBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MINE PAUSED", cx, modalCard.y + 258f, 0.78f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE ${snap.score}   |   LEVEL ${snap.level}", cx, modalCard.y + 216f, 0.42f, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", cx, primaryBtn.y + 26f, 0.54f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", cx, secondaryBtn.y + 24f, 0.46f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESTART", cx, tertiaryBtn.y + 24f, 0.46f, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, p.TITLE_TEXT, cx, p.TITLE_Y, DigUiTypography.MODAL_TITLE, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE ${snap.score}   |   LEVEL ${snap.level}", cx, p.STATS_Y, DigUiTypography.MODAL_STAT, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, p.RESUME_TEXT, p.resumeBtn.centerX, p.resumeBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, p.SETTINGS_TEXT, p.settingsBtn.centerX, p.settingsBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, p.RESTART_TEXT, p.restartBtn.centerX, p.restartBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_WARN)
         batch.end()
     }
 
@@ -424,14 +419,13 @@ class DigHudAndModals(
         layout: GlyphLayout,
         snap: HudSnapshot,
     ) {
-        val cx = DigRenderer.WORLD_W * 0.5f
-        val cy = (DigRenderer.WORLD_H - DigRenderer.HUD_HEIGHT) * 0.5f
-        modalCard.set(cx - 210f, cy - 82f, 420f, 164f)
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_SUCCESS)
+        val lc = DigUiLayout.LevelComplete
+        val cx = DigUiLayout.WORLD_CX
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, lc.card, GameUiPalette.ACCENT_SUCCESS)
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "STAGE ${snap.level} CLEAR!", cx, modalCard.y + 112f, 0.80f, GameUiPalette.ACCENT_SUCCESS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "DESCENDING DEEPER...", cx, modalCard.y + 56f, 0.48f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "STAGE ${snap.level} CLEAR!", cx, lc.TITLE_Y, DigUiTypography.STAGE_CLEAR_TITLE, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, lc.SUBTITLE_TEXT, cx, lc.SUBTITLE_Y, DigUiTypography.STAGE_CLEAR_SUB, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -442,30 +436,27 @@ class DigHudAndModals(
         layout: GlyphLayout,
         snap: HudSnapshot,
     ) {
-        val cx = DigRenderer.WORLD_W * 0.5f
-        val cy = (DigRenderer.WORLD_H - DigRenderer.HUD_HEIGHT) * 0.5f
-        modalCard.set(cx - 210f, cy - 150f, 420f, 300f)
-        primaryBtn.set(cx - 168f, modalCard.y + 80f, 336f, 52f)
-        secondaryBtn.set(cx - 168f, modalCard.y + 20f, 336f, 48f)
+        val g = DigUiLayout.GameOver
+        val cx = DigUiLayout.WORLD_CX
 
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_DANGER)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, g.card, GameUiPalette.ACCENT_DANGER)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, primaryBtn, GameUiPalette.ACCENT_WARN, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, secondaryBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, g.playAgainBtn, GameUiPalette.ACCENT_WARN, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, g.mainMenuBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "GAME OVER", cx, modalCard.y + 260f, 0.84f, GameUiPalette.ACCENT_DANGER)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, g.TITLE_TEXT, cx, g.TITLE_Y, DigUiTypography.GAME_OVER_TITLE, GameUiPalette.ACCENT_DANGER)
         if (snap.isNewBest) {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "NEW HIGH SCORE!", cx, modalCard.y + 220f, 0.48f, GameUiPalette.ACCENT_SUCCESS)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, g.NEW_BEST_TEXT, cx, g.SUBTITLE_Y, DigUiTypography.MODAL_STAT, GameUiPalette.ACCENT_SUCCESS)
         } else {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "REACHED LEVEL ${snap.level}", cx, modalCard.y + 220f, 0.42f, GameUiPalette.TEXT_SECONDARY)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "REACHED LEVEL ${snap.level}", cx, g.SUBTITLE_Y, DigUiTypography.BODY_SUBTITLE, GameUiPalette.TEXT_SECONDARY)
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "FINAL SCORE: ${snap.score}", cx, modalCard.y + 180f, 0.54f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORE: ${snap.highScore}", cx, modalCard.y + 150f, 0.42f, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "FINAL SCORE: ${snap.score}", cx, g.FINAL_SCORE_Y, DigUiTypography.STAT_HIGHLIGHT, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORE: ${snap.highScore}", cx, g.HIGH_SCORE_Y, DigUiTypography.BODY_SUBTITLE, GameUiPalette.TEXT_SECONDARY)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", cx, primaryBtn.y + 26f, 0.54f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", cx, secondaryBtn.y + 24f, 0.46f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, g.PLAY_AGAIN_TEXT, g.playAgainBtn.centerX, g.playAgainBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, g.MAIN_MENU_TEXT, g.mainMenuBtn.centerX, g.mainMenuBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -475,45 +466,33 @@ class DigHudAndModals(
         font: BitmapFont,
         layout: GlyphLayout,
     ) {
-        val cx = DigRenderer.WORLD_W * 0.5f
-        val cy = (DigRenderer.WORLD_H - DigRenderer.HUD_HEIGHT) * 0.5f - 4f
-        modalCard.set(cx - 260f, cy - 223f, 520f, 446f)
+        val s = DigUiLayout.Settings
+        val cx = DigUiLayout.WORLD_CX
 
-        val rowW = 472f
-        val rowX = cx - rowW * 0.5f
-        soundRowRect.set(rowX, modalCard.y + 346f, rowW, 42f)
-        musicRowRect.set(rowX, modalCard.y + 298f, rowW, 42f)
-        hapticsRowRect.set(rowX, modalCard.y + 250f, rowW, 42f)
-        controlsRowRect.set(rowX, modalCard.y + 202f, rowW, 42f)
-        reducedMotionRowRect.set(rowX, modalCard.y + 154f, rowW, 42f)
-        resetBestRowRect.set(rowX, modalCard.y + 100f, 230f, 44f)
-        aboutRowRect.set(rowX + 242f, modalCard.y + 100f, 230f, 44f)
-        closeSheetBtnRect.set(cx - 120f, modalCard.y + 20f, 240f, 48f)
-
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, s.card, GameUiPalette.ACCENT_PRIMARY)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, soundRowRect, GameUiPalette.SURFACE_ELEVATED, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, musicRowRect, GameUiPalette.SURFACE_ELEVATED, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, hapticsRowRect, GameUiPalette.SURFACE_ELEVATED, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, controlsRowRect, GameUiPalette.SURFACE_ELEVATED, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, reducedMotionRowRect, GameUiPalette.SURFACE_ELEVATED, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, resetBestRowRect, GameUiPalette.SURFACE_ELEVATED, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, aboutRowRect, GameUiPalette.SURFACE_ELEVATED, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, closeSheetBtnRect, GameUiPalette.ACCENT_PRIMARY, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, s.soundRow, GameUiPalette.SURFACE_ELEVATED, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, s.musicRow, GameUiPalette.SURFACE_ELEVATED, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, s.hapticsRow, GameUiPalette.SURFACE_ELEVATED, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, s.reducedMotionRow, GameUiPalette.SURFACE_ELEVATED, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, s.controlsRow, GameUiPalette.SURFACE_ELEVATED, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, s.resetBestRow, GameUiPalette.SURFACE_ELEVATED, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, s.aboutRow, GameUiPalette.SURFACE_ELEVATED, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, s.doneBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", cx, modalCard.y + 414f, 0.72f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, s.TITLE_TEXT, cx, s.TITLE_Y, DigUiTypography.MODAL_TITLE, GameUiPalette.TEXT_PRIMARY)
 
-        drawToggleRowText(batch, font, layout, soundRowRect, "SOUND EFFECTS", if (settings.soundEnabled) "ON" else "OFF", settings.soundEnabled)
-        drawToggleRowText(batch, font, layout, musicRowRect, "ARCADE MUSIC", if (settings.musicEnabled) "ON" else "OFF", settings.musicEnabled)
-        drawToggleRowText(batch, font, layout, hapticsRowRect, "HAPTIC FEEDBACK", if (settings.hapticsEnabled) "ON" else "OFF", settings.hapticsEnabled)
-        drawToggleRowText(batch, font, layout, controlsRowRect, "TOUCH CONTROLS", settings.controlMode.label, true)
-        drawToggleRowText(batch, font, layout, reducedMotionRowRect, "REDUCED MOTION", if (settings.reducedMotion) "ON" else "OFF", settings.reducedMotion)
+        drawToggleRowText(batch, font, layout, s.soundRow, s.SOUND_LABEL, if (settings.soundEnabled) "ON" else "OFF", settings.soundEnabled)
+        drawToggleRowText(batch, font, layout, s.musicRow, s.MUSIC_LABEL, if (settings.musicEnabled) "ON" else "OFF", settings.musicEnabled)
+        drawToggleRowText(batch, font, layout, s.hapticsRow, s.HAPTICS_LABEL, if (settings.hapticsEnabled) "ON" else "OFF", settings.hapticsEnabled)
+        drawToggleRowText(batch, font, layout, s.reducedMotionRow, s.REDUCED_MOTION_LABEL, if (settings.reducedMotion) "ON" else "OFF", settings.reducedMotion)
+        drawToggleRowText(batch, font, layout, s.controlsRow, s.CONTROLS_LABEL, settings.controlMode.label, true)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET HIGH SCORE", resetBestRowRect.x + resetBestRowRect.w * 0.5f, resetBestRowRect.y + 22f, 0.38f, GameUiPalette.ACCENT_DANGER)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "ABOUT GAME", aboutRowRect.x + aboutRowRect.w * 0.5f, aboutRowRect.y + 22f, 0.40f, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "DONE", cx, closeSheetBtnRect.y + 24f, 0.50f, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, s.RESET_BEST_TEXT, s.resetBestRow.centerX, s.resetBestRow.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_DANGER)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, s.ABOUT_TEXT, s.aboutRow.centerX, s.aboutRow.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, s.DONE_TEXT, s.doneBtn.centerX, s.doneBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -521,15 +500,16 @@ class DigHudAndModals(
         batch: SpriteBatch,
         font: BitmapFont,
         layout: GlyphLayout,
-        rect: HitRect,
+        rect: UiRect,
         label: String,
         value: String,
         active: Boolean,
     ) {
-        val cy = rect.y + rect.h * 0.5f
-        GameUiPrimitives.drawLeftText(batch, font, layout, label, rect.x + 16f, cy, 0.44f, GameUiPalette.TEXT_PRIMARY)
+        val cy = rect.centerY
+        val inset = DigUiLayout.Settings.ROW_INSET_X
+        GameUiPrimitives.drawLeftText(batch, font, layout, label, rect.x + inset, cy, DigUiTypography.SETTINGS_ROW, GameUiPalette.TEXT_PRIMARY)
         val valColor = if (active) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY
-        GameUiPrimitives.drawRightText(batch, font, layout, value, rect.x + rect.w - 16f, cy, 0.44f, valColor)
+        GameUiPrimitives.drawRightText(batch, font, layout, value, rect.right - inset, cy, DigUiTypography.SETTINGS_ROW, valColor)
     }
 
     private fun renderAboutModal(
@@ -538,42 +518,49 @@ class DigHudAndModals(
         font: BitmapFont,
         layout: GlyphLayout,
     ) {
-        val cx = DigRenderer.WORLD_W * 0.5f
-        val cy = (DigRenderer.WORLD_H - DigRenderer.HUD_HEIGHT) * 0.5f - 4f
-        modalCard.set(cx - 240f, cy - 190f, 480f, 380f)
-        privacyBtnRect.set(cx - 200f, modalCard.y + 84f, 192f, 48f)
-        rateBtnRect.set(cx + 8f, modalCard.y + 84f, 192f, 48f)
-        closeSheetBtnRect.set(cx - 120f, modalCard.y + 22f, 240f, 48f)
+        val a = DigUiLayout.About
+        val cx = DigUiLayout.WORLD_CX
 
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, a.card, GameUiPalette.ACCENT_WARN)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - 186f, modalCard.y + 172f, 372f, 28f, 14f, GameUiPalette.SURFACE_ELEVATED)
-        GameUiPrimitives.drawButtonFilled(shapes, privacyBtnRect, GameUiPalette.SURFACE_ELEVATED, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, rateBtnRect, GameUiPalette.SURFACE_ELEVATED, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, closeSheetBtnRect, GameUiPalette.ACCENT_PRIMARY, 12f)
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            a.trustPillRect.x,
+            a.trustPillRect.y,
+            a.trustPillRect.w,
+            a.trustPillRect.h,
+            a.trustPillRect.h * 0.5f,
+            GameUiPalette.SURFACE_ELEVATED,
+        )
+        GameUiPrimitives.drawButtonFilled(shapes, a.privacyBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, a.rateBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, a.backBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
         shapes.end()
 
         batch.begin()
         if (logoTexture != null) {
-            batch.draw(logoTexture, cx - 36f, modalCard.y + 286f, 72f, 72f)
+            batch.draw(logoTexture, a.logoRect.x, a.logoRect.y, a.logoRect.w, a.logoRect.h)
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RETRO DIGGER", cx, modalCard.y + 260f, 0.64f, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, a.APP_NAME_TEXT, cx, a.APP_NAME_Y, DigUiTypography.ABOUT_APP_NAME, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "v${buildInfo.versionName} (${buildInfo.versionCode}) - HAPPY PUPPY APPS",
-            cx, modalCard.y + 222f, 0.38f, GameUiPalette.TEXT_SECONDARY,
+            cx, a.VERSION_Y, DigUiTypography.BODY_SUBTITLE, GameUiPalette.TEXT_SECONDARY,
         )
-        val trustText = "OFFLINE - AD-FREE - NO DATA COLLECTED"
-        val baseTrustScale = 0.40f
+        val baseTrustScale = DigUiTypography.BODY_SUBTITLE
         font.data.setScale(baseTrustScale)
-        layout.setText(font, trustText)
-        val trustScale = if (layout.width > 348f && layout.width > 0f) baseTrustScale * (348f / layout.width) else baseTrustScale
-        GameUiPrimitives.drawCenteredText(batch, font, layout, trustText, cx, modalCard.y + 186f, trustScale, GameUiPalette.ACCENT_SUCCESS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-BIT ARCADE TUNNELING ACTION - MIT LICENSE", cx, modalCard.y + 154f, 0.34f, GameUiPalette.TEXT_PRIMARY)
+        layout.setText(font, a.TRUST_TEXT)
+        val trustScale = if (layout.width > a.TRUST_TEXT_MAX_W && layout.width > 0f) {
+            baseTrustScale * (a.TRUST_TEXT_MAX_W / layout.width)
+        } else {
+            baseTrustScale
+        }
+        GameUiPrimitives.drawCenteredText(batch, font, layout, a.TRUST_TEXT, cx, a.trustPillRect.centerY, trustScale, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, a.FOOTER_TEXT, cx, a.FOOTER_Y, DigUiTypography.HINT_CAPTION, GameUiPalette.TEXT_PRIMARY)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", privacyBtnRect.x + 96f, privacyBtnRect.y + 24f, 0.38f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RATE ON PLAY", rateBtnRect.x + 96f, rateBtnRect.y + 24f, 0.38f, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", cx, closeSheetBtnRect.y + 24f, 0.48f, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, a.PRIVACY_TEXT, a.privacyBtn.centerX, a.privacyBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, a.RATE_TEXT, a.rateBtn.centerX, a.rateBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, a.BACK_TEXT, a.backBtn.centerX, a.backBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -583,23 +570,20 @@ class DigHudAndModals(
         font: BitmapFont,
         layout: GlyphLayout,
     ) {
-        val cx = DigRenderer.WORLD_W * 0.5f
-        val cy = (DigRenderer.WORLD_H - DigRenderer.HUD_HEIGHT) * 0.5f
-        modalCard.set(cx - 210f, cy - 110f, 420f, 220f)
-        primaryBtn.set(cx - 172f, modalCard.y + 24f, 164f, 48f) // Safe default: CANCEL
-        secondaryBtn.set(cx + 8f, modalCard.y + 24f, 164f, 48f) // Destructive: RESET
+        val c = DigUiLayout.ConfirmReset
+        val cx = DigUiLayout.WORLD_CX
 
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_DANGER)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, c.card, GameUiPalette.ACCENT_DANGER)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, primaryBtn, GameUiPalette.ACCENT_PRIMARY, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, secondaryBtn, GameUiPalette.ACCENT_DANGER, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, c.cancelBtn, GameUiPalette.ACCENT_PRIMARY, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, c.resetBtn, GameUiPalette.ACCENT_DANGER, 10f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET HIGH SCORE?", cx, modalCard.y + 174f, 0.62f, GameUiPalette.ACCENT_DANGER)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "THIS CLEARS YOUR SAVED BEST SCORE.", cx, modalCard.y + 124f, 0.38f, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "CANCEL", primaryBtn.x + 82f, primaryBtn.y + 24f, 0.44f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET", secondaryBtn.x + 82f, secondaryBtn.y + 24f, 0.44f, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, c.TITLE_TEXT, cx, c.TITLE_Y, DigUiTypography.CONFIRM_TITLE, GameUiPalette.ACCENT_DANGER)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, c.BODY_TEXT, cx, c.BODY_Y, DigUiTypography.BODY_SUBTITLE, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, c.CANCEL_TEXT, c.cancelBtn.centerX, c.cancelBtn.centerY, DigUiTypography.CONFIRM_CTA, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, c.RESET_TEXT, c.resetBtn.centerX, c.resetBtn.centerY, DigUiTypography.CONFIRM_CTA, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -617,19 +601,20 @@ class DigHudAndModals(
         val fgAlpha = contentAlpha.coerceIn(0f, 1f)
         if (bgAlpha <= 0.001f && fgAlpha <= 0.001f) return
 
-        val cx = DigRenderer.WORLD_W * 0.5f
+        val sp = DigUiLayout.Splash
+        val cx = DigUiLayout.WORLD_CX
         val scale = contentScale.coerceIn(0.85f, 1.05f)
 
-        val mascotY = 398f
-        val studioTitleY = 302f
-        val presentsY = 272f
-        val dividerY = 248f
-        val gameTitleY = 206f
-        val taglineY = 166f
-        val barW = 240f
-        val barH = 5f
-        val barY = 104f
-        val skipHintY = 68f
+        val mascotY = sp.MASCOT_Y
+        val studioTitleY = sp.STUDIO_TITLE_Y
+        val presentsY = sp.PRESENTS_Y
+        val dividerY = sp.DIVIDER_Y
+        val gameTitleY = sp.GAME_TITLE_Y
+        val taglineY = sp.TAGLINE_Y
+        val barW = sp.BAR_W
+        val barH = sp.BAR_H
+        val barY = sp.BAR_Y
+        val skipHintY = sp.SKIP_HINT_Y
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -699,7 +684,7 @@ class DigHudAndModals(
         val tex = mascotTexture
         if (tex != null) {
             val aspect = tex.width.toFloat() / tex.height.coerceAtLeast(1).toFloat()
-            val drawW = 192f * scale
+            val drawW = sp.MASCOT_DRAW_W * scale
             val drawH = drawW / aspect
             batch.setColor(1f, 1f, 1f, fgAlpha)
             batch.draw(tex, cx - drawW * 0.5f, mascotY - drawH * 0.5f, drawW, drawH)
@@ -707,19 +692,19 @@ class DigHudAndModals(
         }
 
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "HAPPY PUPPY APPS", cx, studioTitleY, 0.56f, splashTextPrimary,
+            batch, font, layout, sp.STUDIO_TITLE_TEXT, cx, studioTitleY, DigUiTypography.STUDIO_TITLE, splashTextPrimary,
         )
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "PRESENTS", cx, presentsY, 0.36f, splashTextSecondary,
+            batch, font, layout, sp.PRESENTS_TEXT, cx, presentsY, DigUiTypography.BODY_SUBTITLE, splashTextSecondary,
         )
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "RETRO DIGGER", cx, gameTitleY, 0.86f, splashAmberColor,
+            batch, font, layout, sp.GAME_TITLE_TEXT, cx, gameTitleY, DigUiTypography.TITLE_HERO, splashAmberColor,
         )
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "CARVE TUNNELS. DROP BAGS. GUARD THE GOLD.", cx, taglineY, 0.38f, splashTextSecondary,
+            batch, font, layout, sp.TAGLINE_TEXT, cx, taglineY, DigUiTypography.BODY_SUBTITLE, splashTextSecondary,
         )
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "TAP TO SKIP", cx, skipHintY, 0.34f, splashTextSecondary,
+            batch, font, layout, sp.SKIP_HINT_TEXT, cx, skipHintY, DigUiTypography.HINT_CAPTION, splashTextSecondary,
         )
         batch.end()
 

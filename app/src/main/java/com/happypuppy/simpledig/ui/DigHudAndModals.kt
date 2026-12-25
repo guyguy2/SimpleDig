@@ -145,7 +145,7 @@ class DigHudAndModals(
             }
         }
 
-        // Pause button (>= 48x48 virtual units)
+        // Pause button (Tier 1 icon-only >= 48x48 virtual units)
         pauseBtnRect.set(
             safeRight - DigUiLayout.Hud.PAUSE_BTN_W,
             hudY + DigUiLayout.Hud.PAUSE_BTN_OFFSET_Y,
@@ -154,6 +154,13 @@ class DigHudAndModals(
         )
         if (snap.phase == GamePhase.PLAYING || snap.phase == GamePhase.PLAYER_DYING) {
             GameUiPrimitives.drawButtonFilled(shapes, pauseBtnRect, GameUiPalette.SURFACE_ELEVATED, 10f)
+            DigUiIcons.drawPauseIcon(
+                shapes,
+                pauseBtnRect.x + pauseBtnRect.w * 0.5f,
+                pauseBtnRect.y + pauseBtnRect.h * 0.5f,
+                GameUiPalette.TEXT_PRIMARY,
+                scale = 1.0f,
+            )
         }
         shapes.end()
 
@@ -179,16 +186,6 @@ class DigHudAndModals(
                 batch, font, layout,
                 "BONUS!",
                 DigUiLayout.Hud.BONUS_X, textY, DigUiTypography.HUD_META, GameUiPalette.ACCENT_DANGER,
-            )
-        }
-        if (snap.phase == GamePhase.PLAYING || snap.phase == GamePhase.PLAYER_DYING) {
-            GameUiPrimitives.drawCenteredText(
-                batch, font, layout,
-                DigUiLayout.Hud.PAUSE_TEXT,
-                pauseBtnRect.x + pauseBtnRect.w * 0.5f,
-                pauseBtnRect.y + pauseBtnRect.h * 0.5f,
-                DigUiTypography.HUD_PAUSE,
-                GameUiPalette.TEXT_PRIMARY,
             )
         }
         batch.end()
@@ -253,7 +250,7 @@ class DigHudAndModals(
                         onUiClick()
                         activeSheet = ActiveSheet.ABOUT
                     }
-                    s.doneBtn.contains(wx, wy) || !s.card.contains(wx, wy) -> {
+                    s.doneBtn.contains(wx, wy) || s.closeBtn.contains(wx, wy) || !s.card.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.NONE
                     }
@@ -271,7 +268,7 @@ class DigHudAndModals(
                         onUiClick()
                         onRateApp()
                     }
-                    a.backBtn.contains(wx, wy) || !a.card.contains(wx, wy) -> {
+                    a.backBtn.contains(wx, wy) || a.closeBtn.contains(wx, wy) || !a.card.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
@@ -354,6 +351,19 @@ class DigHudAndModals(
         }
     }
 
+    private fun measureButtonWithIconStartX(
+        rect: UiRect,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        label: String,
+        scale: Float,
+    ): Float {
+        font.data.setScale(scale)
+        layout.setText(font, label)
+        val totalW = DigUiTypography.BUTTON_ICON_W + DigUiTypography.BUTTON_ICON_GAP + layout.width
+        return rect.centerX - totalW * 0.5f
+    }
+
     private fun renderReadyModal(
         shapes: ShapeRenderer,
         batch: SpriteBatch,
@@ -363,11 +373,20 @@ class DigHudAndModals(
     ) {
         val r = DigUiLayout.Ready
         val cx = DigUiLayout.WORLD_CX
+        val settingsStartX = measureButtonWithIconStartX(r.settingsBtn, font, layout, r.SETTINGS_TEXT, DigUiTypography.SECONDARY_CTA)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, r.card, GameUiPalette.ACCENT_WARN)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, r.startBtn, GameUiPalette.ACCENT_WARN, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, r.settingsBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        DigUiIcons.drawSettingsGearIcon(
+            shapes,
+            settingsStartX + DigUiTypography.BUTTON_ICON_W * 0.5f,
+            r.settingsBtn.centerY,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.92f,
+        )
         shapes.end()
 
         batch.begin()
@@ -382,7 +401,11 @@ class DigHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORE: ${snap.highScore}", cx, r.HIGH_SCORE_Y, DigUiTypography.MODAL_STAT, GameUiPalette.TEXT_PRIMARY)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, r.START_TEXT, r.startBtn.centerX, r.startBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, r.SETTINGS_TEXT, r.settingsBtn.centerX, r.settingsBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, r.SETTINGS_TEXT,
+            settingsStartX + DigUiTypography.BUTTON_ICON_W + DigUiTypography.BUTTON_ICON_GAP,
+            r.settingsBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY,
+        )
         batch.end()
     }
 
@@ -395,20 +418,45 @@ class DigHudAndModals(
     ) {
         val p = DigUiLayout.Paused
         val cx = DigUiLayout.WORLD_CX
+        val settingsStartX = measureButtonWithIconStartX(p.settingsBtn, font, layout, p.SETTINGS_TEXT, DigUiTypography.SECONDARY_CTA)
+        val restartStartX = measureButtonWithIconStartX(p.restartBtn, font, layout, p.RESTART_TEXT, DigUiTypography.SECONDARY_CTA)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, p.card, GameUiPalette.ACCENT_PRIMARY)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, p.resumeBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, p.settingsBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, p.restartBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        DigUiIcons.drawSettingsGearIcon(
+            shapes,
+            settingsStartX + DigUiTypography.BUTTON_ICON_W * 0.5f,
+            p.settingsBtn.centerY,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.92f,
+        )
+        DigUiIcons.drawRestartIcon(
+            shapes,
+            restartStartX + DigUiTypography.BUTTON_ICON_W * 0.5f,
+            p.restartBtn.centerY,
+            GameUiPalette.ACCENT_WARN,
+            scale = 0.96f,
+        )
         shapes.end()
 
         batch.begin()
         GameUiPrimitives.drawCenteredText(batch, font, layout, p.TITLE_TEXT, cx, p.TITLE_Y, DigUiTypography.MODAL_TITLE, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE ${snap.score}   |   LEVEL ${snap.level}", cx, p.STATS_Y, DigUiTypography.MODAL_STAT, GameUiPalette.TEXT_SECONDARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, p.RESUME_TEXT, p.resumeBtn.centerX, p.resumeBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, p.SETTINGS_TEXT, p.settingsBtn.centerX, p.settingsBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, p.RESTART_TEXT, p.restartBtn.centerX, p.restartBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, p.SETTINGS_TEXT,
+            settingsStartX + DigUiTypography.BUTTON_ICON_W + DigUiTypography.BUTTON_ICON_GAP,
+            p.settingsBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY,
+        )
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, p.RESTART_TEXT,
+            restartStartX + DigUiTypography.BUTTON_ICON_W + DigUiTypography.BUTTON_ICON_GAP,
+            p.restartBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_WARN,
+        )
         batch.end()
     }
 
@@ -438,11 +486,20 @@ class DigHudAndModals(
     ) {
         val g = DigUiLayout.GameOver
         val cx = DigUiLayout.WORLD_CX
+        val menuStartX = measureButtonWithIconStartX(g.mainMenuBtn, font, layout, g.MAIN_MENU_TEXT, DigUiTypography.SECONDARY_CTA)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, g.card, GameUiPalette.ACCENT_DANGER)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, g.playAgainBtn, GameUiPalette.ACCENT_WARN, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, g.mainMenuBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        DigUiIcons.drawHomeIcon(
+            shapes,
+            menuStartX + DigUiTypography.BUTTON_ICON_W * 0.5f,
+            g.mainMenuBtn.centerY,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.92f,
+        )
         shapes.end()
 
         batch.begin()
@@ -456,7 +513,11 @@ class DigHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORE: ${snap.highScore}", cx, g.HIGH_SCORE_Y, DigUiTypography.BODY_SUBTITLE, GameUiPalette.TEXT_SECONDARY)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, g.PLAY_AGAIN_TEXT, g.playAgainBtn.centerX, g.playAgainBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, g.MAIN_MENU_TEXT, g.mainMenuBtn.centerX, g.mainMenuBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, g.MAIN_MENU_TEXT,
+            menuStartX + DigUiTypography.BUTTON_ICON_W + DigUiTypography.BUTTON_ICON_GAP,
+            g.mainMenuBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY,
+        )
         batch.end()
     }
 
@@ -468,9 +529,13 @@ class DigHudAndModals(
     ) {
         val s = DigUiLayout.Settings
         val cx = DigUiLayout.WORLD_CX
+        val aboutStartX = measureButtonWithIconStartX(s.aboutRow, font, layout, s.ABOUT_TEXT, DigUiTypography.SECONDARY_CTA)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, s.card, GameUiPalette.ACCENT_PRIMARY)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, s.closeBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        DigUiIcons.drawCloseIcon(shapes, s.closeBtn.centerX, s.closeBtn.centerY, GameUiPalette.TEXT_PRIMARY, scale = 1.0f)
+
         GameUiPrimitives.drawButtonFilled(shapes, s.soundRow, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, s.musicRow, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, s.hapticsRow, GameUiPalette.SURFACE_ELEVATED, 10f)
@@ -479,6 +544,46 @@ class DigHudAndModals(
         GameUiPrimitives.drawButtonFilled(shapes, s.resetBestRow, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, s.aboutRow, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, s.doneBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
+
+        DigUiIcons.drawSpeakerIcon(
+            shapes, s.soundRow.x + s.ROW_ICON_OFFSET_X, s.soundRow.centerY,
+            if (settings.soundEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            muted = !settings.soundEnabled,
+            scale = 0.96f,
+        )
+        DigUiIcons.drawMusicNoteIcon(
+            shapes, s.musicRow.x + s.ROW_ICON_OFFSET_X, s.musicRow.centerY,
+            if (settings.musicEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            muted = !settings.musicEnabled,
+            scale = 0.96f,
+        )
+        DigUiIcons.drawHapticsIcon(
+            shapes, s.hapticsRow.x + s.ROW_ICON_OFFSET_X, s.hapticsRow.centerY,
+            if (settings.hapticsEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            muted = !settings.hapticsEnabled,
+            scale = 0.96f,
+        )
+        DigUiIcons.drawMotionIcon(
+            shapes, s.reducedMotionRow.x + s.ROW_ICON_OFFSET_X, s.reducedMotionRow.centerY,
+            if (settings.reducedMotion) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            reduced = settings.reducedMotion,
+            scale = 0.96f,
+        )
+        DigUiIcons.drawGamepadIcon(
+            shapes, s.controlsRow.x + s.ROW_ICON_OFFSET_X, s.controlsRow.centerY,
+            GameUiPalette.ACCENT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.96f,
+        )
+        DigUiIcons.drawInfoIcon(
+            shapes,
+            aboutStartX + DigUiTypography.BUTTON_ICON_W * 0.5f,
+            s.aboutRow.centerY,
+            GameUiPalette.ACCENT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.94f,
+        )
         shapes.end()
 
         batch.begin()
@@ -491,7 +596,11 @@ class DigHudAndModals(
         drawToggleRowText(batch, font, layout, s.controlsRow, s.CONTROLS_LABEL, settings.controlMode.label, true)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, s.RESET_BEST_TEXT, s.resetBestRow.centerX, s.resetBestRow.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_DANGER)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, s.ABOUT_TEXT, s.aboutRow.centerX, s.aboutRow.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, s.ABOUT_TEXT,
+            aboutStartX + DigUiTypography.BUTTON_ICON_W + DigUiTypography.BUTTON_ICON_GAP,
+            s.aboutRow.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_PRIMARY,
+        )
         GameUiPrimitives.drawCenteredText(batch, font, layout, s.DONE_TEXT, s.doneBtn.centerX, s.doneBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
         batch.end()
     }
@@ -506,10 +615,9 @@ class DigHudAndModals(
         active: Boolean,
     ) {
         val cy = rect.centerY
-        val inset = DigUiLayout.Settings.ROW_INSET_X
-        GameUiPrimitives.drawLeftText(batch, font, layout, label, rect.x + inset, cy, DigUiTypography.SETTINGS_ROW, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, font, layout, label, rect.x + DigUiLayout.Settings.ROW_TEXT_INSET_X, cy, DigUiTypography.SETTINGS_ROW, GameUiPalette.TEXT_PRIMARY)
         val valColor = if (active) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY
-        GameUiPrimitives.drawRightText(batch, font, layout, value, rect.right - inset, cy, DigUiTypography.SETTINGS_ROW, valColor)
+        GameUiPrimitives.drawRightText(batch, font, layout, value, rect.right - DigUiLayout.Settings.ROW_VALUE_INSET_X, cy, DigUiTypography.SETTINGS_ROW, valColor)
     }
 
     private fun renderAboutModal(
@@ -520,9 +628,16 @@ class DigHudAndModals(
     ) {
         val a = DigUiLayout.About
         val cx = DigUiLayout.WORLD_CX
+        val iconAndGap = DigUiTypography.BUTTON_ICON_W + DigUiTypography.BUTTON_ICON_GAP
+        val privacyStartX = measureButtonWithIconStartX(a.privacyBtn, font, layout, a.PRIVACY_TEXT, DigUiTypography.SECONDARY_CTA)
+        val rateStartX = measureButtonWithIconStartX(a.rateBtn, font, layout, a.RATE_TEXT, DigUiTypography.SECONDARY_CTA)
+        val backStartX = measureButtonWithIconStartX(a.backBtn, font, layout, a.BACK_TEXT, DigUiTypography.PRIMARY_CTA)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, a.card, GameUiPalette.ACCENT_WARN)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, a.closeBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        DigUiIcons.drawCloseIcon(shapes, a.closeBtn.centerX, a.closeBtn.centerY, GameUiPalette.TEXT_PRIMARY, scale = 1.0f)
+
         GameUiPrimitives.drawRoundedRectFilled(
             shapes,
             a.trustPillRect.x,
@@ -535,6 +650,29 @@ class DigHudAndModals(
         GameUiPrimitives.drawButtonFilled(shapes, a.privacyBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, a.rateBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, a.backBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
+
+        DigUiIcons.drawShieldIcon(
+            shapes,
+            privacyStartX + DigUiTypography.BUTTON_ICON_W * 0.5f,
+            a.privacyBtn.centerY,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.94f,
+        )
+        DigUiIcons.drawStarIcon(
+            shapes,
+            rateStartX + DigUiTypography.BUTTON_ICON_W * 0.5f,
+            a.rateBtn.centerY,
+            GameUiPalette.ACCENT_WARN,
+            scale = 0.94f,
+        )
+        DigUiIcons.drawBackArrowIcon(
+            shapes,
+            backStartX + DigUiTypography.BUTTON_ICON_W * 0.5f,
+            a.backBtn.centerY,
+            GameUiPalette.BG_CANVAS,
+            scale = 0.96f,
+        )
         shapes.end()
 
         batch.begin()
@@ -558,9 +696,21 @@ class DigHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, a.TRUST_TEXT, cx, a.trustPillRect.centerY, trustScale, GameUiPalette.ACCENT_SUCCESS)
         GameUiPrimitives.drawCenteredText(batch, font, layout, a.FOOTER_TEXT, cx, a.FOOTER_Y, DigUiTypography.HINT_CAPTION, GameUiPalette.TEXT_PRIMARY)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, a.PRIVACY_TEXT, a.privacyBtn.centerX, a.privacyBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, a.RATE_TEXT, a.rateBtn.centerX, a.rateBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, a.BACK_TEXT, a.backBtn.centerX, a.backBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, a.PRIVACY_TEXT,
+            privacyStartX + iconAndGap,
+            a.privacyBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY,
+        )
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, a.RATE_TEXT,
+            rateStartX + iconAndGap,
+            a.rateBtn.centerY, DigUiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_WARN,
+        )
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, a.BACK_TEXT,
+            backStartX + iconAndGap,
+            a.backBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS,
+        )
         batch.end()
     }
 

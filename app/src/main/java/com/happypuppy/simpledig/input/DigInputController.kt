@@ -15,6 +15,7 @@ import com.happypuppy.simpledig.sim.DigSimulation
 import com.happypuppy.simpledig.sim.Direction
 import com.happypuppy.simpledig.sim.GamePhase
 import com.happypuppy.simpledig.ui.DigHudAndModals
+import com.happypuppy.simpledig.ui.DigUiIcons
 import com.happypuppy.simpledig.ui.DigUiLayout
 import com.happypuppy.simpledig.ui.DigUiTypography
 import com.happypuppy.simpledig.ui.GameUiPalette
@@ -306,6 +307,26 @@ class DigInputController(
             // RIGHT
             shapes.color = if (currentTouchDir == Direction.RIGHT) GameUiPalette.ACCENT_PRIMARY else PAD_ARM_COLOR
             shapes.rect(dpadCenterX + 14f, dpadCenterY - armThick * 0.5f, armLen, armThick)
+
+            // Crisp directional arrow glyphs on the 4 D-pad arms
+            val arrowIdle = GameUiPalette.TEXT_PRIMARY
+            val arrowActive = GameUiPalette.BG_CANVAS
+            DigUiIcons.drawDirectionTriangle(
+                shapes, dpadCenterX, dpadCenterY + 28f, 0f, 1f,
+                if (currentTouchDir == Direction.UP) arrowActive else arrowIdle,
+            )
+            DigUiIcons.drawDirectionTriangle(
+                shapes, dpadCenterX, dpadCenterY - 28f, 0f, -1f,
+                if (currentTouchDir == Direction.DOWN) arrowActive else arrowIdle,
+            )
+            DigUiIcons.drawDirectionTriangle(
+                shapes, dpadCenterX - 28f, dpadCenterY, -1f, 0f,
+                if (currentTouchDir == Direction.LEFT) arrowActive else arrowIdle,
+            )
+            DigUiIcons.drawDirectionTriangle(
+                shapes, dpadCenterX + 28f, dpadCenterY, 1f, 0f,
+                if (currentTouchDir == Direction.RIGHT) arrowActive else arrowIdle,
+            )
 
             shapes.color = PAD_CENTER_COLOR
             shapes.circle(dpadCenterX, dpadCenterY, 12f, 16)

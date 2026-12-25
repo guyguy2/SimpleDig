@@ -9,6 +9,8 @@ object DigUiTypography {
     const val ATLAS_EM_SIZE: Float = 36f
     const val ATLAS_GLYPH_OVERHANG: Float = 4f
     const val MAX_CRISP_SCALE: Float = 1.0f
+    const val BUTTON_ICON_W: Float = 20f
+    const val BUTTON_ICON_GAP: Float = 9f
 
     const val TITLE_HERO: Float = 0.86f
     const val GAME_OVER_TITLE: Float = 0.84f
@@ -86,12 +88,11 @@ object DigUiLayout {
         const val LIVES_STEP_X: Float = 24f
         const val LIFE_BADGE_W: Float = 19f
         const val BONUS_X: Float = 700f
-        const val PAUSE_BTN_W: Float = 104f
+        const val PAUSE_BTN_W: Float = 54f
         const val PAUSE_BTN_H: Float = 48f
         const val PAUSE_BTN_OFFSET_Y: Float = 2f
         const val TEXT_OFFSET_Y: Float = 27f
         const val LIFE_CENTER_OFFSET_Y: Float = 26f
-        const val PAUSE_TEXT: String = "PAUSE"
 
         fun pauseRect(leftX: Float, bottomY: Float, fullW: Float, fullH: Float): UiRect {
             val safeRight = leftX + fullW - SAFE_INSET_X
@@ -180,28 +181,31 @@ object DigUiLayout {
     }
 
     object Settings {
-        const val CARD_W: Float = 640f
-        const val CARD_H: Float = 396f
-        const val ROW_INSET_X: Float = 16f
+        const val CARD_W: Float = 704f
+        const val CARD_H: Float = 416f
+        const val ROW_ICON_OFFSET_X: Float = 24f
+        const val ROW_TEXT_INSET_X: Float = 44f
+        const val ROW_VALUE_INSET_X: Float = 16f
         const val COL_GAP: Float = 12f
-        const val COL_W: Float = 292f
-        const val FULL_ROW_W: Float = COL_W * 2f + COL_GAP // 596
+        const val COL_W: Float = 324f
+        const val FULL_ROW_W: Float = COL_W * 2f + COL_GAP // 660
         const val ROW_H: Float = 50f
 
-        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 46f, CARD_W, CARD_H)
+        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 36f, CARD_W, CARD_H)
         private val leftColX: Float = WORLD_CX - FULL_ROW_W * 0.5f
         private val rightColX: Float = leftColX + COL_W + COL_GAP
 
-        val soundRow: UiRect = UiRect(leftColX, card.y + 272f, COL_W, ROW_H)
-        val musicRow: UiRect = UiRect(rightColX, card.y + 272f, COL_W, ROW_H)
-        val hapticsRow: UiRect = UiRect(leftColX, card.y + 212f, COL_W, ROW_H)
-        val reducedMotionRow: UiRect = UiRect(rightColX, card.y + 212f, COL_W, ROW_H)
-        val controlsRow: UiRect = UiRect(leftColX, card.y + 152f, FULL_ROW_W, ROW_H)
-        val resetBestRow: UiRect = UiRect(leftColX, card.y + 88f, COL_W, ROW_H)
-        val aboutRow: UiRect = UiRect(rightColX, card.y + 88f, COL_W, ROW_H)
-        val doneBtn: UiRect = UiRect(WORLD_CX - 130f, card.y + 20f, 260f, 52f)
+        val closeBtn: UiRect = UiRect(card.right - 60f, card.top - 58f, 48f, 48f)
+        val soundRow: UiRect = UiRect(leftColX, card.y + 286f, COL_W, ROW_H)
+        val musicRow: UiRect = UiRect(rightColX, card.y + 286f, COL_W, ROW_H)
+        val hapticsRow: UiRect = UiRect(leftColX, card.y + 224f, COL_W, ROW_H)
+        val reducedMotionRow: UiRect = UiRect(rightColX, card.y + 224f, COL_W, ROW_H)
+        val controlsRow: UiRect = UiRect(leftColX, card.y + 162f, FULL_ROW_W, ROW_H)
+        val resetBestRow: UiRect = UiRect(leftColX, card.y + 96f, COL_W, ROW_H)
+        val aboutRow: UiRect = UiRect(rightColX, card.y + 96f, COL_W, ROW_H)
+        val doneBtn: UiRect = UiRect(WORLD_CX - 130f, card.y + 22f, 260f, 52f)
 
-        val TITLE_Y: Float = card.y + 360f
+        val TITLE_Y: Float = closeBtn.centerY
 
         const val TITLE_TEXT: String = "SETTINGS"
         const val SOUND_LABEL: String = "SOUND EFFECTS"
@@ -215,23 +219,24 @@ object DigUiLayout {
     }
 
     object About {
-        const val CARD_W: Float = 548f
-        const val CARD_H: Float = 424f
+        const val CARD_W: Float = 588f
+        const val CARD_H: Float = 432f
         const val LOGO_SIZE: Float = 72f
         const val TRUST_PILL_W: Float = 464f
         const val TRUST_PILL_H: Float = 34f
         const val TRUST_TEXT_MAX_W: Float = 432f
 
-        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 34f, CARD_W, CARD_H)
-        val logoRect: UiRect = UiRect(WORLD_CX - LOGO_SIZE * 0.5f, card.y + 332f, LOGO_SIZE, LOGO_SIZE)
-        val trustPillRect: UiRect = UiRect(WORLD_CX - TRUST_PILL_W * 0.5f, card.y + 210f, TRUST_PILL_W, TRUST_PILL_H)
-        val privacyBtn: UiRect = UiRect(WORLD_CX - 246f, card.y + 92f, 238f, 50f)
-        val rateBtn: UiRect = UiRect(WORLD_CX + 8f, card.y + 92f, 238f, 50f)
-        val backBtn: UiRect = UiRect(WORLD_CX - 130f, card.y + 22f, 260f, 52f)
+        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 28f, CARD_W, CARD_H)
+        val closeBtn: UiRect = UiRect(card.right - 60f, card.top - 58f, 48f, 48f)
+        val logoRect: UiRect = UiRect(WORLD_CX - LOGO_SIZE * 0.5f, card.y + 340f, LOGO_SIZE, LOGO_SIZE)
+        val trustPillRect: UiRect = UiRect(WORLD_CX - TRUST_PILL_W * 0.5f, card.y + 216f, TRUST_PILL_W, TRUST_PILL_H)
+        val privacyBtn: UiRect = UiRect(WORLD_CX - 262f, card.y + 96f, 254f, 50f)
+        val rateBtn: UiRect = UiRect(WORLD_CX + 8f, card.y + 96f, 254f, 50f)
+        val backBtn: UiRect = UiRect(WORLD_CX - 130f, card.y + 24f, 260f, 52f)
 
-        val APP_NAME_Y: Float = card.y + 306f
-        val VERSION_Y: Float = card.y + 266f
-        val FOOTER_Y: Float = card.y + 182f
+        val APP_NAME_Y: Float = card.y + 312f
+        val VERSION_Y: Float = card.y + 272f
+        val FOOTER_Y: Float = card.y + 188f
 
         const val APP_NAME_TEXT: String = "RETRO DIGGER"
         const val TRUST_TEXT: String = "OFFLINE - AD-FREE - NO DATA COLLECTED"

@@ -69,6 +69,20 @@ class DigUiTypographyAndLayoutTest {
         )
     }
 
+    private fun assertFitsCenteredWithIcon(
+        tag: String,
+        text: String,
+        scale: Float,
+        containerW: Float,
+        minPadEachSide: Float = 12f,
+    ) {
+        val w = DigUiTypography.BUTTON_ICON_W + DigUiTypography.BUTTON_ICON_GAP + textWidth(text, scale)
+        assertTrue(
+            "$tag: icon + '$text' width ($w) exceeds container ($containerW) with ${minPadEachSide}u pad each side",
+            w <= containerW - minPadEachSide * 2f,
+        )
+    }
+
     private fun assertTouchTarget(tag: String, rect: UiRect) {
         assertTrue(
             "$tag width (${rect.w}) < ${DigUiTypography.MIN_TOUCH_TARGET}",
@@ -155,6 +169,7 @@ class DigUiTypographyAndLayoutTest {
         assertContained(playArea, s.card, "Settings card")
 
         val controls = listOf(
+            "closeBtn" to s.closeBtn,
             "soundRow" to s.soundRow,
             "musicRow" to s.musicRow,
             "hapticsRow" to s.hapticsRow,
@@ -170,7 +185,7 @@ class DigUiTypographyAndLayoutTest {
         }
         assertDisjoint(controls, "Settings", minGap = 8f)
 
-        // Every toggle row label + worst-case value must fit with generous center separation
+        // Every toggle row leading icon + label + worst-case value must fit with generous separation
         val toggleRows = listOf(
             Triple(s.SOUND_LABEL, listOf("ON", "OFF"), s.soundRow),
             Triple(s.MUSIC_LABEL, listOf("ON", "OFF"), s.musicRow),
@@ -179,13 +194,13 @@ class DigUiTypographyAndLayoutTest {
             Triple(s.CONTROLS_LABEL, ControlMode.entries.map { it.label }, s.controlsRow),
         )
         for ((label, values, rect) in toggleRows) {
-            val innerW = rect.w - s.ROW_INSET_X * 2f
+            val innerW = rect.w - s.ROW_TEXT_INSET_X - s.ROW_VALUE_INSET_X
             for (value in values) {
                 val combined = textWidth(label, DigUiTypography.SETTINGS_ROW) +
                     textWidth(value, DigUiTypography.SETTINGS_ROW)
                 assertTrue(
                     "Settings '$label' / '$value' combined=$combined crowds innerW=$innerW",
-                    combined <= innerW - 24f,
+                    combined <= innerW - 20f,
                 )
             }
             assertTrue(
@@ -196,7 +211,7 @@ class DigUiTypographyAndLayoutTest {
 
         assertFitsCentered("Settings title", s.TITLE_TEXT, DigUiTypography.MODAL_TITLE, s.card.w)
         assertFitsCentered("Settings reset", s.RESET_BEST_TEXT, DigUiTypography.SECONDARY_CTA, s.resetBestRow.w)
-        assertFitsCentered("Settings about", s.ABOUT_TEXT, DigUiTypography.SECONDARY_CTA, s.aboutRow.w)
+        assertFitsCenteredWithIcon("Settings about", s.ABOUT_TEXT, DigUiTypography.SECONDARY_CTA, s.aboutRow.w)
         assertFitsCentered("Settings done", s.DONE_TEXT, DigUiTypography.PRIMARY_CTA, s.doneBtn.w)
 
         assertVerticalOrder(
@@ -224,6 +239,7 @@ class DigUiTypographyAndLayoutTest {
         assertTrue("About trust pill width (${a.trustPillRect.w}) must be >= 460", a.trustPillRect.w >= 460f)
 
         val controls = listOf(
+            "closeBtn" to a.closeBtn,
             "privacyBtn" to a.privacyBtn,
             "rateBtn" to a.rateBtn,
             "backBtn" to a.backBtn,
@@ -255,9 +271,9 @@ class DigUiTypographyAndLayoutTest {
             emHeight(DigUiTypography.BODY_SUBTITLE) <= a.trustPillRect.h - 12f,
         )
         assertFitsCentered("About footer", a.FOOTER_TEXT, DigUiTypography.HINT_CAPTION, a.card.w, minPadEachSide = 16f)
-        assertFitsCentered("About privacy", a.PRIVACY_TEXT, DigUiTypography.SECONDARY_CTA, a.privacyBtn.w)
-        assertFitsCentered("About rate", a.RATE_TEXT, DigUiTypography.SECONDARY_CTA, a.rateBtn.w)
-        assertFitsCentered("About back", a.BACK_TEXT, DigUiTypography.PRIMARY_CTA, a.backBtn.w)
+        assertFitsCenteredWithIcon("About privacy", a.PRIVACY_TEXT, DigUiTypography.SECONDARY_CTA, a.privacyBtn.w)
+        assertFitsCenteredWithIcon("About rate", a.RATE_TEXT, DigUiTypography.SECONDARY_CTA, a.rateBtn.w)
+        assertFitsCenteredWithIcon("About back", a.BACK_TEXT, DigUiTypography.PRIMARY_CTA, a.backBtn.w)
 
         assertVerticalOrder(
             "About stack",
@@ -295,7 +311,7 @@ class DigUiTypographyAndLayoutTest {
         assertFitsCentered("Ready swipe hint", r.HINT_SWIPE_FIRE, DigUiTypography.HINT_CAPTION, r.card.w, minPadEachSide = 16f)
         assertFitsCentered("Ready hi", "HIGH SCORE: 999999", DigUiTypography.MODAL_STAT, r.card.w)
         assertFitsCentered("Ready start", r.START_TEXT, DigUiTypography.PRIMARY_CTA, r.startBtn.w)
-        assertFitsCentered("Ready settings", r.SETTINGS_TEXT, DigUiTypography.SECONDARY_CTA, r.settingsBtn.w)
+        assertFitsCenteredWithIcon("Ready settings", r.SETTINGS_TEXT, DigUiTypography.SECONDARY_CTA, r.settingsBtn.w)
         assertVerticalOrder(
             "Ready stack",
             listOf(
@@ -323,8 +339,8 @@ class DigUiTypographyAndLayoutTest {
         assertFitsCentered("Paused title", p.TITLE_TEXT, DigUiTypography.MODAL_TITLE, p.card.w)
         assertFitsCentered("Paused stats", "SCORE 999999   |   LEVEL 99", DigUiTypography.MODAL_STAT, p.card.w)
         assertFitsCentered("Paused resume", p.RESUME_TEXT, DigUiTypography.PRIMARY_CTA, p.resumeBtn.w)
-        assertFitsCentered("Paused settings", p.SETTINGS_TEXT, DigUiTypography.SECONDARY_CTA, p.settingsBtn.w)
-        assertFitsCentered("Paused restart", p.RESTART_TEXT, DigUiTypography.SECONDARY_CTA, p.restartBtn.w)
+        assertFitsCenteredWithIcon("Paused settings", p.SETTINGS_TEXT, DigUiTypography.SECONDARY_CTA, p.settingsBtn.w)
+        assertFitsCenteredWithIcon("Paused restart", p.RESTART_TEXT, DigUiTypography.SECONDARY_CTA, p.restartBtn.w)
         assertVerticalOrder(
             "Paused stack",
             listOf(
@@ -370,7 +386,7 @@ class DigUiTypographyAndLayoutTest {
         assertFitsCentered("GameOver final", "FINAL SCORE: 999999", DigUiTypography.STAT_HIGHLIGHT, g.card.w)
         assertFitsCentered("GameOver hi", "HIGH SCORE: 999999", DigUiTypography.BODY_SUBTITLE, g.card.w)
         assertFitsCentered("GameOver playAgain", g.PLAY_AGAIN_TEXT, DigUiTypography.PRIMARY_CTA, g.playAgainBtn.w)
-        assertFitsCentered("GameOver mainMenu", g.MAIN_MENU_TEXT, DigUiTypography.SECONDARY_CTA, g.mainMenuBtn.w)
+        assertFitsCenteredWithIcon("GameOver mainMenu", g.MAIN_MENU_TEXT, DigUiTypography.SECONDARY_CTA, g.mainMenuBtn.w)
         assertVerticalOrder(
             "GameOver stack",
             listOf(
@@ -425,7 +441,6 @@ class DigUiTypographyAndLayoutTest {
             val pauseRect = DigUiLayout.Hud.pauseRect(leftX, 0f, worldW, DigUiLayout.WORLD_H)
             assertTouchTarget("HUD@$tag pause", pauseRect)
             assertContained(hudRect, pauseRect, "HUD@$tag pause")
-            assertFitsCentered("HUD@$tag pause label", DigUiLayout.Hud.PAUSE_TEXT, DigUiTypography.HUD_PAUSE, pauseRect.w)
 
             val safeLeft = leftX + DigUiLayout.Hud.SAFE_INSET_X
             val scoreRight = safeLeft + textWidth("SCORE 999999", DigUiTypography.HUD_SCORE)

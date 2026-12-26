@@ -38,13 +38,20 @@ object DigUiControls {
         fullW: Float = DigUiLayout.WORLD_W,
         fullH: Float = DigUiLayout.WORLD_H,
     ): List<DigIconControlSpec> = listOf(
-        // HUD (Tier 1 icon-only pause bars)
+        // HUD / gameplay (Tier 1 icon-only pause bars and fireball blast button)
         DigIconControlSpec(
             id = "hud_pause",
             screen = DigControlScreen.HUD,
             contentDescription = "Pause mine",
             tier = DigControlTier.ICON_ONLY,
             bounds = DigUiLayout.Hud.pauseRect(leftX, bottomY, fullW, fullH),
+        ),
+        DigIconControlSpec(
+            id = "gameplay_fire",
+            screen = DigControlScreen.HUD,
+            contentDescription = "Fire blast",
+            tier = DigControlTier.ICON_ONLY,
+            bounds = DigUiLayout.FireButton.fireRect(leftX, bottomY, fullW, fullH),
         ),
 
         // Ready / Title modal

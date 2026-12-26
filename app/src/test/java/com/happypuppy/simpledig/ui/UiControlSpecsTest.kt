@@ -65,9 +65,19 @@ class UiControlSpecsTest {
     fun allModalAndHudInteractiveControlsMeet64uPhysicalFloorWithoutOverlap() {
         val world = UiRect(0f, 0f, DigUiLayout.WORLD_W, DigUiLayout.WORLD_H)
 
-        // HUD Pause
+        // HUD Pause + gameplay Fire button
         val hudLayout = DigUiLayout.Hud.computeLayout(0f, 0f, DigUiLayout.WORLD_W, DigUiLayout.WORLD_H)
+        val fireVisual = DigUiLayout.FireButton.fireRect(0f, 0f, DigUiLayout.WORLD_W, DigUiLayout.WORLD_H)
+        val fireHit = DigUiLayout.FireButton.fireHitRect(0f, 0f, DigUiLayout.WORLD_W, DigUiLayout.WORLD_H)
         assertPhysicalHitTarget("HUD pause", hudLayout.pauseVisualRect, hudLayout.pauseHitRect, world)
+        assertPhysicalHitTarget("Gameplay fire", fireVisual, fireHit, world)
+        assertHitRectsNonOverlapping(
+            "HUD",
+            listOf(
+                "pause" to hudLayout.pauseHitRect,
+                "fire" to fireHit,
+            ),
+        )
 
         // Ready modal
         val r = DigUiLayout.Ready

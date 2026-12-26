@@ -32,7 +32,7 @@ class UiIconControlsTest {
         val controls = DigUiControls.controlsForViewport()
         val ids = controls.map { it.id }
         assertEquals("Control IDs must be unique", ids.size, ids.toSet().size)
-        assertTrue("Registry must cover all screens", controls.size >= 16)
+        assertTrue("Registry must cover all screens", controls.size >= 17)
 
         val world = UiRect(0f, 0f, DigUiLayout.WORLD_W, DigUiLayout.WORLD_H)
         for (spec in controls) {
@@ -74,5 +74,19 @@ class UiIconControlsTest {
         val layoutSrc = resolveFile("src/main/java/com/happypuppy/simpledig/ui/DigUiLayout.kt").readText()
         assertFalse("HUD must not render literal PAUSE text", layoutSrc.contains("PAUSE_TEXT"))
         assertTrue("HUD must draw vector pause icon", hudSrc.contains("DigUiIcons.drawPauseIcon"))
+    }
+
+    @Test
+    fun gameplayFireUsesVectorIconInsteadOfFireWaitText() {
+        val inputSrc = resolveFile("src/main/java/com/happypuppy/simpledig/input/DigInputController.kt").readText()
+        val layoutSrc = resolveFile("src/main/java/com/happypuppy/simpledig/ui/DigUiLayout.kt").readText()
+        assertFalse("Fire button must not define literal READY_TEXT", layoutSrc.contains("READY_TEXT"))
+        assertFalse("Fire button must not define literal WAIT_TEXT", layoutSrc.contains("WAIT_TEXT"))
+        assertTrue("Fire button must draw vector fireball icon", inputSrc.contains("DigUiIcons.drawFireballIcon"))
+
+        val fireSpec = DigUiControls.controlsForViewport().firstOrNull { it.id == "gameplay_fire" }
+        assertTrue("gameplay_fire must be registered in DigUiControls", fireSpec != null)
+        assertEquals(DigControlTier.ICON_ONLY, fireSpec!!.tier)
+        assertEquals(DigControlScreen.HUD, fireSpec.screen)
     }
 }

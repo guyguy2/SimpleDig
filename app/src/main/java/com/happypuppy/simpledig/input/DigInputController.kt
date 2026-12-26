@@ -18,7 +18,6 @@ import com.happypuppy.simpledig.sim.HudSnapshot
 import com.happypuppy.simpledig.ui.DigHudAndModals
 import com.happypuppy.simpledig.ui.DigUiIcons
 import com.happypuppy.simpledig.ui.DigUiLayout
-import com.happypuppy.simpledig.ui.DigUiTypography
 import com.happypuppy.simpledig.ui.GameUiPalette
 import com.happypuppy.simpledig.ui.GameUiPrimitives
 import com.happypuppy.simpledig.ui.SafeAreaInsets
@@ -356,16 +355,26 @@ class DigInputController(
             else -> PAD_ARM_COLOR
         }
         shapes.circle(fireCenterX, fireCenterY, FIRE_INNER_RADIUS, 28)
-        shapes.end()
 
-        batch.begin()
-        val labelColor = if (snap.fireReady) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY
-        GameUiPrimitives.drawCenteredText(
-            batch, font, layout,
-            if (snap.fireReady) DigUiLayout.FireButton.READY_TEXT else DigUiLayout.FireButton.WAIT_TEXT,
-            fireCenterX, fireCenterY, DigUiTypography.FIRE_BUTTON, labelColor,
+        val iconOuterColor = when {
+            firePressed -> GameUiPalette.BG_CANVAS
+            snap.fireReady -> FIRE_ICON_READY_COLOR
+            else -> GameUiPalette.TEXT_SECONDARY
+        }
+        val iconCoreColor = when {
+            firePressed -> GameUiPalette.TEXT_PRIMARY
+            snap.fireReady -> GameUiPalette.TEXT_PRIMARY
+            else -> PAD_ARM_COLOR
+        }
+        DigUiIcons.drawFireballIcon(
+            shapes,
+            fireCenterX,
+            fireCenterY,
+            color = iconOuterColor,
+            coreColor = iconCoreColor,
+            scale = DigUiLayout.FireButton.ICON_SCALE,
         )
-        batch.end()
+        shapes.end()
     }
 
     companion object {
@@ -380,5 +389,6 @@ class DigInputController(
         private val PAD_ARM_COLOR = Color(0.169f, 0.227f, 0.361f, 0.90f)
         private val PAD_CENTER_COLOR = Color(0.094f, 0.133f, 0.239f, 0.95f)
         private val FIRE_READY_FILL = Color(0.08f, 0.38f, 0.46f, 0.92f)
+        private val FIRE_ICON_READY_COLOR = Color.valueOf("FBBF24")
     }
 }

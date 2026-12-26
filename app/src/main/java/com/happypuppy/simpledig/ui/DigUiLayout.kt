@@ -238,8 +238,33 @@ object DigUiLayout {
         const val OUTER_RADIUS: Float = 46f
         const val INNER_RADIUS: Float = 38f
         const val HIT_RADIUS: Float = 56f
-        const val READY_TEXT: String = "FIRE"
-        const val WAIT_TEXT: String = "WAIT"
+        const val ICON_SCALE: Float = 1.95f
+        /** Maximum vertex radius of [DigUiIcons.drawFireballIcon] at scale 1.0f. */
+        const val ICON_MAX_EXTENT: Float = 11.4f
+
+        fun fireRect(
+            leftX: Float,
+            bottomY: Float,
+            fullW: Float,
+            fullH: Float,
+            safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
+        ): UiRect {
+            val centers = GutterControls.computeCenters(leftX, fullW, bottomY, fullH, safeInsets)
+            val r = OUTER_RADIUS
+            return UiRect(centers.fireCenterX - r, centers.fireCenterY - r, r * 2f, r * 2f)
+        }
+
+        fun fireHitRect(
+            leftX: Float,
+            bottomY: Float,
+            fullW: Float,
+            fullH: Float,
+            safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
+        ): UiRect {
+            val centers = GutterControls.computeCenters(leftX, fullW, bottomY, fullH, safeInsets)
+            val r = HIT_RADIUS
+            return UiRect(centers.fireCenterX - r, centers.fireCenterY - r, r * 2f, r * 2f)
+        }
     }
 
     object GutterControls {

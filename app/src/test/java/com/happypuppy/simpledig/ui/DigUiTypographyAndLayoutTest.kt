@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Test
 import java.io.File
-import kotlin.math.sqrt
 
 /**
  * Glyph-accurate typography, containment, non-overlap, and >= 48 touch-target verification
@@ -466,18 +465,18 @@ class DigUiTypographyAndLayoutTest {
             )
         }
 
-        // Fire / Wait circular control fits label inside inner circle chord and meets >= 48 touch diameter
+        // Fire circular control fits vector fireball icon inside inner circle with comfortable padding and >= 48 touch diameter
         val fb = DigUiLayout.FireButton
         assertTrue("Fire hit diameter >= 48", fb.HIT_RADIUS * 2f >= DigUiTypography.MIN_TOUCH_TARGET)
-        val halfCap = emHeight(DigUiTypography.FIRE_BUTTON) * 0.5f
-        val innerChord = 2f * sqrt(fb.INNER_RADIUS * fb.INNER_RADIUS - halfCap * halfCap)
-        for (label in listOf(fb.READY_TEXT, fb.WAIT_TEXT)) {
-            val w = textWidth(label, DigUiTypography.FIRE_BUTTON)
-            assertTrue(
-                "Fire button '$label' width ($w) exceeds inner circle chord ($innerChord) with 16u total pad",
-                w <= innerChord - 16f,
-            )
-        }
+        val iconExtent = fb.ICON_MAX_EXTENT * fb.ICON_SCALE
+        assertTrue(
+            "Fire icon extent ($iconExtent) must fit inside inner circle radius (${fb.INNER_RADIUS}) with >= 10u margin",
+            iconExtent <= fb.INNER_RADIUS - 10f,
+        )
+        assertTrue(
+            "Fire icon must remain bold (>= 45% of inner radius)",
+            iconExtent >= fb.INNER_RADIUS * 0.45f,
+        )
     }
 
     @Test

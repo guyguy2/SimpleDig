@@ -403,6 +403,47 @@ object DigUiIcons {
         }
     }
 
+    /**
+     * Crisp 3-tongue fireball / flame-burst glyph with a distinct inner core.
+     * Base silhouette extends at most [DigUiLayout.FireButton.ICON_MAX_EXTENT] units from (cx, cy).
+     */
+    fun drawFireballIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        coreColor: Color,
+        scale: Float = 1f,
+    ) {
+        // Outer flame orb + three dynamic flame tongues
+        shapes.color = color
+        shapes.circle(cx, cy - 2.6f * scale, 7.6f * scale, 20)
+        shapes.triangle(
+            cx - 7.3f * scale, cy - 0.6f * scale,
+            cx + 7.3f * scale, cy - 0.6f * scale,
+            cx, cy + 11.4f * scale,
+        )
+        shapes.triangle(
+            cx - 7.5f * scale, cy - 1.2f * scale,
+            cx - 1.4f * scale, cy,
+            cx - 5.4f * scale, cy + 5.6f * scale,
+        )
+        shapes.triangle(
+            cx + 1.2f * scale, cy - 0.2f * scale,
+            cx + 7.5f * scale, cy - 1.2f * scale,
+            cx + 5.8f * scale, cy + 6.4f * scale,
+        )
+
+        // Inner bright core (or dark cutout when recharging)
+        shapes.color = coreColor
+        shapes.circle(cx, cy - 4.4f * scale, 4.2f * scale, 16)
+        shapes.triangle(
+            cx - 4.1f * scale, cy - 3.6f * scale,
+            cx + 4.1f * scale, cy - 3.6f * scale,
+            cx, cy + 4.2f * scale,
+        )
+    }
+
     private fun drawPrecomputedArc(
         shapes: ShapeRenderer,
         cx: Float,

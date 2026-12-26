@@ -14,12 +14,14 @@ import com.happypuppy.simpledig.sim.ControlMode
 import com.happypuppy.simpledig.sim.DigSimulation
 import com.happypuppy.simpledig.sim.Direction
 import com.happypuppy.simpledig.sim.GamePhase
+import com.happypuppy.simpledig.sim.HudSnapshot
 import com.happypuppy.simpledig.ui.DigHudAndModals
 import com.happypuppy.simpledig.ui.DigUiIcons
 import com.happypuppy.simpledig.ui.DigUiLayout
 import com.happypuppy.simpledig.ui.DigUiTypography
 import com.happypuppy.simpledig.ui.GameUiPalette
 import com.happypuppy.simpledig.ui.GameUiPrimitives
+import com.happypuppy.simpledig.ui.SafeAreaInsets
 import com.happypuppy.simpledig.ui.StartupSplashController
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -61,19 +63,27 @@ class DigInputController(
     private var firePressed: Boolean = false
     private val heldKeys = HashSet<Int>(8)
 
-    fun updateViewportBounds(leftX: Float, worldW: Float) {
+    fun updateViewportBounds(
+        leftX: Float,
+        worldW: Float,
+        bottomY: Float = 0f,
+        worldH: Float = DigRenderer.WORLD_H,
+        safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
+    ) {
         visibleLeftX = leftX
         visibleWorldW = worldW
 
-        val leftGutterW = DigRenderer.BOARD_X - leftX
-        dpadCenterX = (leftX + leftGutterW * 0.5f).coerceIn(leftX + 64f, DigRenderer.BOARD_X - 58f)
-        dpadCenterY = DigRenderer.BOARD_Y + DigRenderer.BOARD_H * 0.44f
-
-        val boardRight = DigRenderer.BOARD_X + DigRenderer.BOARD_W
-        val rightEdge = leftX + worldW
-        val rightGutterW = rightEdge - boardRight
-        fireCenterX = (boardRight + rightGutterW * 0.5f).coerceIn(boardRight + 52f, rightEdge - 58f)
-        fireCenterY = DigRenderer.BOARD_Y + DigRenderer.BOARD_H * 0.44f
+        val centers = DigUiLayout.GutterControls.computeCenters(
+            leftX = leftX,
+            worldW = worldW,
+            bottomY = bottomY,
+            worldH = worldH,
+            safeInsets = safeInsets,
+        )
+        dpadCenterX = centers.dpadCenterX
+        dpadCenterY = centers.dpadCenterY
+        fireCenterX = centers.fireCenterX
+        fireCenterY = centers.fireCenterY
     }
 
     fun clearActivePointers() {
@@ -281,10 +291,10 @@ class DigInputController(
         batch: SpriteBatch,
         font: BitmapFont,
         layout: GlyphLayout,
+        snap: HudSnapshot = sim.hudSnapshot(),
     ) {
         if (ui.hasModalOpen || sim.phase != GamePhase.PLAYING) return
 
-        val snap = sim.hudSnapshot()
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 

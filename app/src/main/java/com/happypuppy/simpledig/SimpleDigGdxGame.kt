@@ -25,6 +25,8 @@ import com.happypuppy.simpledig.ui.ActiveSheet
 import com.happypuppy.simpledig.ui.AppBuildInfo
 import com.happypuppy.simpledig.ui.DigHudAndModals
 import com.happypuppy.simpledig.ui.GameUiPalette
+import com.happypuppy.simpledig.ui.SafeAreaInsets
+import com.happypuppy.simpledig.ui.SafeAreaInsetsHolder
 import com.happypuppy.simpledig.ui.StartupSplashController
 
 class SimpleDigGdxGame(
@@ -32,6 +34,7 @@ class SimpleDigGdxGame(
     private val onRateApp: () -> Unit = {},
     private val onOpenPrivacyPolicy: () -> Unit = {},
     private val onFirstFrameRendered: () -> Unit = {},
+    private val safeAreaInsetsHolder: SafeAreaInsetsHolder = SafeAreaInsetsHolder(),
 ) : ApplicationAdapter() {
 
     private lateinit var camera: OrthographicCamera
@@ -56,6 +59,12 @@ class SimpleDigGdxGame(
     private var visibleLeftX = 0f
     private var visibleBottomY = 0f
     private var savedBestScore = 0
+    private var highScoreDirty = false
+    private var lastObservedPhase = GamePhase.READY
+    private var lastInsetLeftPx = -1
+    private var lastInsetTopPx = -1
+    private var lastInsetRightPx = -1
+    private var lastInsetBottomPx = -1
     private var systemReducedMotion = buildInfo.systemReducedMotion
     private var firstFrameNotified = false
 
@@ -110,14 +119,17 @@ class SimpleDigGdxGame(
             onPauseGame = {
                 inputController.clearActivePointers()
                 simulation.pauseGame()
+                flushHighScoreIfDirty()
                 audio.stopAll()
             },
             onRestartGame = {
+                flushHighScoreIfDirty()
                 inputController.clearActivePointers()
                 engine.resetTiming()
                 simulation.startNewGame()
             },
             onReturnToTitle = {
+                flushHighScoreIfDirty()
                 inputController.clearActivePointers()
                 engine.resetTiming()
                 simulation.returnToTitle()
@@ -126,6 +138,7 @@ class SimpleDigGdxGame(
             onUpdateSettings = { next -> applySettings(next) },
             onResetHighScore = {
                 savedBestScore = 0
+                highScoreDirty = false
                 repository.saveHighScore(0)
                 simulation.resetHighScore()
             },
@@ -168,6 +181,13 @@ class SimpleDigGdxGame(
         inputController.controlMode = next.controlMode
     }
 
+    private fun flushHighScoreIfDirty() {
+        if (highScoreDirty) {
+            highScoreDirty = false
+            repository.saveHighScore(savedBestScore)
+        }
+    }
+
     private fun handleBackNavigation() {
         when (hudAndModals.activeSheet) {
             ActiveSheet.CONFIRM_RESET_BEST, ActiveSheet.ABOUT, ActiveSheet.SETTINGS -> {
@@ -180,6 +200,7 @@ class SimpleDigGdxGame(
             GamePhase.PLAYING, GamePhase.PLAYER_DYING -> {
                 inputController.clearActivePointers()
                 simulation.pauseGame()
+                flushHighScoreIfDirty()
                 audio.stopAll()
             }
             GamePhase.PAUSED -> {
@@ -203,15 +224,50 @@ class SimpleDigGdxGame(
             0f,
         )
         camera.update()
+        applySafeAreaInsets(force = true)
+    }
+
+    private fun applySafeAreaInsets(force: Boolean = false) {
+        val leftPx = safeAreaInsetsHolder.leftPx
+        val topPx = safeAreaInsetsHolder.topPx
+        val rightPx = safeAreaInsetsHolder.rightPx
+        val bottomPx = safeAreaInsetsHolder.bottomPx
+        if (!force &&
+            leftPx == lastInsetLeftPx &&
+            topPx == lastInsetTopPx &&
+            rightPx == lastInsetRightPx &&
+            bottomPx == lastInsetBottomPx
+        ) {
+            return
+        }
+        lastInsetLeftPx = leftPx
+        lastInsetTopPx = topPx
+        lastInsetRightPx = rightPx
+        lastInsetBottomPx = bottomPx
+
+        val screenW = Gdx.graphics.width.coerceAtLeast(1).toFloat()
+        val screenH = Gdx.graphics.height.coerceAtLeast(1).toFloat()
+        val worldPerPxX = viewport.worldWidth / screenW
+        val worldPerPxY = viewport.worldHeight / screenH
+        val safeInsets = SafeAreaInsets(
+            left = leftPx * worldPerPxX,
+            top = topPx * worldPerPxY,
+            right = rightPx * worldPerPxX,
+            bottom = bottomPx * worldPerPxY,
+        )
         hudAndModals.updateViewportBounds(
             visibleLeftX = visibleLeftX,
             visibleBottomY = visibleBottomY,
             worldW = viewport.worldWidth,
             worldH = viewport.worldHeight,
+            safeAreaInsets = safeInsets,
         )
         inputController.updateViewportBounds(
             leftX = visibleLeftX,
             worldW = viewport.worldWidth,
+            bottomY = visibleBottomY,
+            worldH = viewport.worldHeight,
+            safeInsets = safeInsets,
         )
     }
 
@@ -220,6 +276,7 @@ class SimpleDigGdxGame(
     }
 
     override fun render() {
+        applySafeAreaInsets()
         val rawDt = Gdx.graphics.deltaTime.coerceIn(0f, 0.05f)
         val effectiveReducedMotion = hudAndModals.settings.reducedMotion || systemReducedMotion
 
@@ -246,7 +303,14 @@ class SimpleDigGdxGame(
 
         if (simulation.highScore > savedBestScore) {
             savedBestScore = simulation.highScore
-            repository.saveHighScore(savedBestScore)
+            highScoreDirty = true
+        }
+        val currentPhase = simulation.phase
+        if (currentPhase != lastObservedPhase) {
+            lastObservedPhase = currentPhase
+            if (currentPhase != GamePhase.PLAYING) {
+                flushHighScoreIfDirty()
+            }
         }
 
         if (!startupSplash.isActive) {
@@ -287,7 +351,8 @@ class SimpleDigGdxGame(
                 reducedMotion = effectiveReducedMotion,
             )
 
-            inputController.renderTouchControlsOverlay(shapes, batch, font, layout)
+            val snap = simulation.hudSnapshot()
+            inputController.renderTouchControlsOverlay(shapes, batch, font, layout, snap)
 
             // Reset camera shake before HUD/modals so UI never wobbles
             camera.position.set(DigRenderer.WORLD_W * 0.5f, DigRenderer.WORLD_H * 0.5f, 0f)
@@ -295,7 +360,7 @@ class SimpleDigGdxGame(
             shapes.projectionMatrix = camera.combined
             batch.projectionMatrix = camera.combined
 
-            hudAndModals.render(shapes, batch, font, layout, simulation.hudSnapshot())
+            hudAndModals.render(shapes, batch, font, layout, snap)
         }
 
         if (startupSplash.isActive) {
@@ -324,9 +389,10 @@ class SimpleDigGdxGame(
 
     override fun pause() {
         inputController.clearActivePointers()
-        if (simulation.phase == GamePhase.PLAYING) {
+        if (simulation.phase == GamePhase.PLAYING || simulation.phase == GamePhase.PLAYER_DYING) {
             simulation.pauseGame()
         }
+        flushHighScoreIfDirty()
         audio.stopAll()
     }
 
@@ -336,6 +402,7 @@ class SimpleDigGdxGame(
     }
 
     override fun dispose() {
+        flushHighScoreIfDirty()
         shapes.dispose()
         batch.dispose()
         font.dispose()

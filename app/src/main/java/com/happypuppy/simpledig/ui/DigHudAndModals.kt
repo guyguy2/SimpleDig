@@ -53,6 +53,31 @@ class DigHudAndModals(
     private var bottomY = 0f
     private var fullW = DigRenderer.WORLD_W
     private var fullH = DigRenderer.WORLD_H
+    private var safeInsets = SafeAreaInsets.ZERO
+
+    private var hudY = DigRenderer.WORLD_H - DigRenderer.HUD_HEIGHT
+    private var hudTop = DigRenderer.WORLD_H
+    private var scoreX = DigUiLayout.Hud.SAFE_INSET_X
+    private var hiX = DigUiLayout.Hud.SAFE_INSET_X + DigUiLayout.Hud.HI_SCORE_OFFSET_X
+    private var levelX = DigUiLayout.Hud.LEVEL_X
+    private var livesStartX = DigUiLayout.Hud.LIVES_START_X
+    private var bonusX = DigUiLayout.Hud.BONUS_X
+
+    // Cached formatted strings to keep render() allocation-free
+    private var lastScore = -1
+    private var cachedScoreText = "SCORE 0"
+    private var cachedFinalScoreText = "FINAL SCORE: 0"
+    private var lastHighScore = -1
+    private var cachedHiText = "HI 0"
+    private var cachedHighScoreLineText = "HIGH SCORE: 0"
+    private var lastLevel = -1
+    private var cachedLevelText = "LEVEL 1"
+    private var cachedStageClearText = "STAGE 1 CLEAR!"
+    private var cachedReachedLevelText = "REACHED LEVEL 1"
+    private var lastPausedScore = -1
+    private var lastPausedLevel = -1
+    private var cachedPausedStatsText = "SCORE 0   |   LEVEL 1"
+    private val aboutVersionText = "v${buildInfo.versionName} (${buildInfo.versionCode}) - HAPPY PUPPY APPS"
 
     private val splashBgColor = Color(GameUiPalette.BG_CANVAS)
     private val splashCyanColor = Color(GameUiPalette.ACCENT_PRIMARY)
@@ -84,23 +109,67 @@ class DigHudAndModals(
     }
 
     private val pauseBtnRect = HitRect()
+    private val pauseHitRect = HitRect()
 
     val hasModalOpen: Boolean
         get() = activeSheet != ActiveSheet.NONE
 
-    fun updateViewportBounds(visibleLeftX: Float, visibleBottomY: Float, worldW: Float, worldH: Float) {
+    fun updateViewportBounds(
+        visibleLeftX: Float,
+        visibleBottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeAreaInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
+    ) {
         leftX = visibleLeftX
         bottomY = visibleBottomY
         fullW = worldW
         fullH = worldH
-        val safeRight = leftX + fullW - DigUiLayout.Hud.SAFE_INSET_X
-        val hudY = bottomY + fullH - DigRenderer.HUD_HEIGHT
+        safeInsets = safeAreaInsets
+        val hudLayout = DigUiLayout.Hud.computeLayout(leftX, bottomY, fullW, fullH, safeInsets)
+        hudY = hudLayout.hudY
+        hudTop = hudLayout.hudTop
+        scoreX = hudLayout.scoreX
+        hiX = hudLayout.hiX
+        levelX = hudLayout.levelX
+        livesStartX = hudLayout.livesStartX
+        bonusX = hudLayout.bonusX
         pauseBtnRect.set(
-            safeRight - DigUiLayout.Hud.PAUSE_BTN_W,
-            hudY + DigUiLayout.Hud.PAUSE_BTN_OFFSET_Y,
-            DigUiLayout.Hud.PAUSE_BTN_W,
-            DigUiLayout.Hud.PAUSE_BTN_H,
+            hudLayout.pauseVisualRect.x,
+            hudLayout.pauseVisualRect.y,
+            hudLayout.pauseVisualRect.w,
+            hudLayout.pauseVisualRect.h,
         )
+        pauseHitRect.set(
+            hudLayout.pauseHitRect.x,
+            hudLayout.pauseHitRect.y,
+            hudLayout.pauseHitRect.w,
+            hudLayout.pauseHitRect.h,
+        )
+    }
+
+    private fun refreshCachedStrings(snap: HudSnapshot) {
+        if (snap.score != lastScore) {
+            lastScore = snap.score
+            cachedScoreText = "SCORE ${snap.score}"
+            cachedFinalScoreText = "FINAL SCORE: ${snap.score}"
+        }
+        if (snap.highScore != lastHighScore) {
+            lastHighScore = snap.highScore
+            cachedHiText = "HI ${snap.highScore}"
+            cachedHighScoreLineText = "HIGH SCORE: ${snap.highScore}"
+        }
+        if (snap.level != lastLevel) {
+            lastLevel = snap.level
+            cachedLevelText = "LEVEL ${snap.level}"
+            cachedStageClearText = "STAGE ${snap.level} CLEAR!"
+            cachedReachedLevelText = "REACHED LEVEL ${snap.level}"
+        }
+        if (snap.score != lastPausedScore || snap.level != lastPausedLevel) {
+            lastPausedScore = snap.score
+            lastPausedLevel = snap.level
+            cachedPausedStatsText = "SCORE ${snap.score}   |   LEVEL ${snap.level}"
+        }
     }
 
     fun closeSheet() {
@@ -114,21 +183,18 @@ class DigHudAndModals(
         layout: GlyphLayout,
         snap: HudSnapshot,
     ) {
+        refreshCachedStrings(snap)
         val topY = bottomY + fullH
-        val hudY = topY - DigRenderer.HUD_HEIGHT
-        val safeLeft = leftX + DigUiLayout.Hud.SAFE_INSET_X
-        val safeRight = leftX + fullW - DigUiLayout.Hud.SAFE_INSET_X
 
-        // 1. Top HUD Bar
+        // 1. Top HUD Bar (extends upward to topY to cover any top display-cutout band)
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = GameUiPalette.SURFACE_HUD
-        shapes.rect(leftX, hudY, fullW, DigRenderer.HUD_HEIGHT)
+        shapes.rect(leftX, hudY, fullW, topY - hudY)
         shapes.color = GameUiPalette.BORDER_SUBTLE
         shapes.rect(leftX, hudY, fullW, 2f)
 
         // Lives icons (mini excavator badges, max 5)
-        val livesStartX = DigUiLayout.Hud.LIVES_START_X
         val lifeCenterY = hudY + DigUiLayout.Hud.LIFE_CENTER_OFFSET_Y
         for (i in 0 until DigConstants.MAX_LIVES) {
             val mx = livesStartX + i * DigUiLayout.Hud.LIVES_STEP_X
@@ -145,13 +211,7 @@ class DigHudAndModals(
             }
         }
 
-        // Pause button (Tier 1 icon-only >= 48x48 virtual units)
-        pauseBtnRect.set(
-            safeRight - DigUiLayout.Hud.PAUSE_BTN_W,
-            hudY + DigUiLayout.Hud.PAUSE_BTN_OFFSET_Y,
-            DigUiLayout.Hud.PAUSE_BTN_W,
-            DigUiLayout.Hud.PAUSE_BTN_H,
-        )
+        // Pause button (Tier 1 icon-only visual >= 48x48u with >= 64x64u physical touch hit rect)
         if (snap.phase == GamePhase.PLAYING || snap.phase == GamePhase.PLAYER_DYING) {
             GameUiPrimitives.drawButtonFilled(shapes, pauseBtnRect, GameUiPalette.SURFACE_ELEVATED, 10f)
             DigUiIcons.drawPauseIcon(
@@ -168,24 +228,24 @@ class DigHudAndModals(
         batch.begin()
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
-            "SCORE ${snap.score}",
-            safeLeft, textY, DigUiTypography.HUD_SCORE, GameUiPalette.TEXT_PRIMARY,
+            cachedScoreText,
+            scoreX, textY, DigUiTypography.HUD_SCORE, GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
-            "HI ${snap.highScore}",
-            safeLeft + DigUiLayout.Hud.HI_SCORE_OFFSET_X, textY, DigUiTypography.HUD_META, GameUiPalette.TEXT_SECONDARY,
+            cachedHiText,
+            hiX, textY, DigUiTypography.HUD_META, GameUiPalette.TEXT_SECONDARY,
         )
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
-            "LEVEL ${snap.level}",
-            DigUiLayout.Hud.LEVEL_X, textY, DigUiTypography.HUD_META, GameUiPalette.ACCENT_PRIMARY,
+            cachedLevelText,
+            levelX, textY, DigUiTypography.HUD_META, GameUiPalette.ACCENT_PRIMARY,
         )
         if (snap.bonusActive) {
             GameUiPrimitives.drawLeftText(
                 batch, font, layout,
                 "BONUS!",
-                DigUiLayout.Hud.BONUS_X, textY, DigUiTypography.HUD_META, GameUiPalette.ACCENT_DANGER,
+                bonusX, textY, DigUiTypography.HUD_META, GameUiPalette.ACCENT_DANGER,
             )
         }
         batch.end()
@@ -207,25 +267,25 @@ class DigHudAndModals(
             ActiveSheet.SETTINGS -> {
                 val s = DigUiLayout.Settings
                 when {
-                    s.soundRow.contains(wx, wy) -> {
+                    s.soundRowHit.contains(wx, wy) -> {
                         val next = settings.copy(soundEnabled = !settings.soundEnabled)
                         settings = next
                         onUpdateSettings(next)
                         onUiClick()
                     }
-                    s.musicRow.contains(wx, wy) -> {
+                    s.musicRowHit.contains(wx, wy) -> {
                         val next = settings.copy(musicEnabled = !settings.musicEnabled)
                         settings = next
                         onUpdateSettings(next)
                         onUiClick()
                     }
-                    s.hapticsRow.contains(wx, wy) -> {
+                    s.hapticsRowHit.contains(wx, wy) -> {
                         val next = settings.copy(hapticsEnabled = !settings.hapticsEnabled)
                         settings = next
                         onUpdateSettings(next)
                         onUiClick()
                     }
-                    s.controlsRow.contains(wx, wy) -> {
+                    s.controlsRowHit.contains(wx, wy) -> {
                         val nextMode = if (settings.controlMode == ControlMode.ARCADE_PAD) {
                             ControlMode.SWIPE_FIRE
                         } else {
@@ -236,21 +296,21 @@ class DigHudAndModals(
                         onUpdateSettings(next)
                         onUiClick()
                     }
-                    s.reducedMotionRow.contains(wx, wy) -> {
+                    s.reducedMotionRowHit.contains(wx, wy) -> {
                         val next = settings.copy(reducedMotion = !settings.reducedMotion)
                         settings = next
                         onUpdateSettings(next)
                         onUiClick()
                     }
-                    s.resetBestRow.contains(wx, wy) -> {
+                    s.resetBestRowHit.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.CONFIRM_RESET_BEST
                     }
-                    s.aboutRow.contains(wx, wy) -> {
+                    s.aboutRowHit.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.ABOUT
                     }
-                    s.doneBtn.contains(wx, wy) || s.closeBtn.contains(wx, wy) || !s.card.contains(wx, wy) -> {
+                    s.doneBtnHit.contains(wx, wy) || s.closeBtnHit.contains(wx, wy) || !s.card.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.NONE
                     }
@@ -260,15 +320,15 @@ class DigHudAndModals(
             ActiveSheet.ABOUT -> {
                 val a = DigUiLayout.About
                 when {
-                    a.privacyBtn.contains(wx, wy) -> {
+                    a.privacyBtnHit.contains(wx, wy) -> {
                         onUiClick()
                         onOpenPrivacyPolicy()
                     }
-                    a.rateBtn.contains(wx, wy) -> {
+                    a.rateBtnHit.contains(wx, wy) -> {
                         onUiClick()
                         onRateApp()
                     }
-                    a.backBtn.contains(wx, wy) || a.closeBtn.contains(wx, wy) || !a.card.contains(wx, wy) -> {
+                    a.backBtnHit.contains(wx, wy) || a.closeBtnHit.contains(wx, wy) || !a.card.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
@@ -278,12 +338,12 @@ class DigHudAndModals(
             ActiveSheet.CONFIRM_RESET_BEST -> {
                 val c = DigUiLayout.ConfirmReset
                 when {
-                    c.resetBtn.contains(wx, wy) -> {
+                    c.resetBtnHit.contains(wx, wy) -> {
                         onUiClick()
                         onResetHighScore()
                         activeSheet = ActiveSheet.SETTINGS
                     }
-                    c.cancelBtn.contains(wx, wy) || !c.card.contains(wx, wy) -> {
+                    c.cancelBtnHit.contains(wx, wy) || !c.card.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
@@ -293,7 +353,7 @@ class DigHudAndModals(
             ActiveSheet.NONE -> Unit
         }
 
-        if ((phase == GamePhase.PLAYING || phase == GamePhase.PLAYER_DYING) && pauseBtnRect.contains(wx, wy)) {
+        if ((phase == GamePhase.PLAYING || phase == GamePhase.PLAYER_DYING) && pauseHitRect.contains(wx, wy)) {
             onUiClick()
             onPauseGame()
             return true
@@ -303,11 +363,11 @@ class DigHudAndModals(
             GamePhase.READY -> {
                 val r = DigUiLayout.Ready
                 when {
-                    r.startBtn.contains(wx, wy) -> {
+                    r.startBtnHit.contains(wx, wy) -> {
                         onUiClick()
                         onStartGame()
                     }
-                    r.settingsBtn.contains(wx, wy) -> {
+                    r.settingsBtnHit.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
@@ -317,15 +377,15 @@ class DigHudAndModals(
             GamePhase.PAUSED -> {
                 val p = DigUiLayout.Paused
                 when {
-                    p.resumeBtn.contains(wx, wy) -> {
+                    p.resumeBtnHit.contains(wx, wy) -> {
                         onUiClick()
                         onResumeGame()
                     }
-                    p.settingsBtn.contains(wx, wy) -> {
+                    p.settingsBtnHit.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
-                    p.restartBtn.contains(wx, wy) -> {
+                    p.restartBtnHit.contains(wx, wy) -> {
                         onUiClick()
                         onRestartGame()
                     }
@@ -335,11 +395,11 @@ class DigHudAndModals(
             GamePhase.GAME_OVER -> {
                 val g = DigUiLayout.GameOver
                 when {
-                    g.playAgainBtn.contains(wx, wy) -> {
+                    g.playAgainBtnHit.contains(wx, wy) -> {
                         onUiClick()
                         onStartGame()
                     }
-                    g.mainMenuBtn.contains(wx, wy) -> {
+                    g.mainMenuBtnHit.contains(wx, wy) -> {
                         onUiClick()
                         onReturnToTitle()
                     }
@@ -398,7 +458,7 @@ class DigHudAndModals(
             r.HINT_SWIPE_FIRE
         }
         GameUiPrimitives.drawCenteredText(batch, font, layout, hint, cx, r.HINT_Y, DigUiTypography.HINT_CAPTION, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORE: ${snap.highScore}", cx, r.HIGH_SCORE_Y, DigUiTypography.MODAL_STAT, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, cachedHighScoreLineText, cx, r.HIGH_SCORE_Y, DigUiTypography.MODAL_STAT, GameUiPalette.TEXT_PRIMARY)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, r.START_TEXT, r.startBtn.centerX, r.startBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
         GameUiPrimitives.drawLeftText(
@@ -445,7 +505,7 @@ class DigHudAndModals(
 
         batch.begin()
         GameUiPrimitives.drawCenteredText(batch, font, layout, p.TITLE_TEXT, cx, p.TITLE_Y, DigUiTypography.MODAL_TITLE, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE ${snap.score}   |   LEVEL ${snap.level}", cx, p.STATS_Y, DigUiTypography.MODAL_STAT, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, cachedPausedStatsText, cx, p.STATS_Y, DigUiTypography.MODAL_STAT, GameUiPalette.TEXT_SECONDARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, p.RESUME_TEXT, p.resumeBtn.centerX, p.resumeBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
         GameUiPrimitives.drawLeftText(
             batch, font, layout, p.SETTINGS_TEXT,
@@ -472,7 +532,7 @@ class DigHudAndModals(
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, lc.card, GameUiPalette.ACCENT_SUCCESS)
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "STAGE ${snap.level} CLEAR!", cx, lc.TITLE_Y, DigUiTypography.STAGE_CLEAR_TITLE, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, cachedStageClearText, cx, lc.TITLE_Y, DigUiTypography.STAGE_CLEAR_TITLE, GameUiPalette.ACCENT_SUCCESS)
         GameUiPrimitives.drawCenteredText(batch, font, layout, lc.SUBTITLE_TEXT, cx, lc.SUBTITLE_Y, DigUiTypography.STAGE_CLEAR_SUB, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
@@ -507,10 +567,10 @@ class DigHudAndModals(
         if (snap.isNewBest) {
             GameUiPrimitives.drawCenteredText(batch, font, layout, g.NEW_BEST_TEXT, cx, g.SUBTITLE_Y, DigUiTypography.MODAL_STAT, GameUiPalette.ACCENT_SUCCESS)
         } else {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "REACHED LEVEL ${snap.level}", cx, g.SUBTITLE_Y, DigUiTypography.BODY_SUBTITLE, GameUiPalette.TEXT_SECONDARY)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, cachedReachedLevelText, cx, g.SUBTITLE_Y, DigUiTypography.BODY_SUBTITLE, GameUiPalette.TEXT_SECONDARY)
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "FINAL SCORE: ${snap.score}", cx, g.FINAL_SCORE_Y, DigUiTypography.STAT_HIGHLIGHT, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORE: ${snap.highScore}", cx, g.HIGH_SCORE_Y, DigUiTypography.BODY_SUBTITLE, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, cachedFinalScoreText, cx, g.FINAL_SCORE_Y, DigUiTypography.STAT_HIGHLIGHT, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, cachedHighScoreLineText, cx, g.HIGH_SCORE_Y, DigUiTypography.BODY_SUBTITLE, GameUiPalette.TEXT_SECONDARY)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, g.PLAY_AGAIN_TEXT, g.playAgainBtn.centerX, g.playAgainBtn.centerY, DigUiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
         GameUiPrimitives.drawLeftText(
@@ -682,7 +742,7 @@ class DigHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, a.APP_NAME_TEXT, cx, a.APP_NAME_Y, DigUiTypography.ABOUT_APP_NAME, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
-            "v${buildInfo.versionName} (${buildInfo.versionCode}) - HAPPY PUPPY APPS",
+            aboutVersionText,
             cx, a.VERSION_Y, DigUiTypography.BODY_SUBTITLE, GameUiPalette.TEXT_SECONDARY,
         )
         val baseTrustScale = DigUiTypography.BODY_SUBTITLE

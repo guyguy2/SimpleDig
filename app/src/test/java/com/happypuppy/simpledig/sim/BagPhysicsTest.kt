@@ -1,6 +1,8 @@
 package com.happypuppy.simpledig.sim
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -216,5 +218,104 @@ class BagPhysicsTest {
         sim.stepTick()
         assertEquals(before + DigConstants.GOLD_NUGGET_POINTS, sim.score)
         assertEquals(BagState.GONE, b1.state)
+    }
+
+    @Test
+    fun `burrower cannot destroy a falling bag and squashed enemy is killed cleanly upon landing`() {
+        val (sim, bag) = setupCustomBagSim(4, 1)
+        for (v in 2..6) {
+            sim.tunnelField.carveAt(4 * DigConstants.CELL_W, v * DigConstants.CELL_H, Direction.DOWN)
+        }
+        // Keep player away from column 4
+        sim.player.x = 0
+        sim.player.y = 9 * DigConstants.CELL_H
+        sim.player.invincibleTicks = 200
+
+        // Crawler at (4, 3) will be caught by the falling bag
+        val crawler = sim.enemies[0].apply {
+            active = true
+            alive = true
+            kind = EnemyKind.CRAWLER
+            x = 4 * DigConstants.CELL_W
+            y = 3 * DigConstants.CELL_H
+            dir = Direction.DOWN
+            stime = 50
+            squashedByBagId = -1
+        }
+
+        // Advance until bag is FALLING and has caught crawler
+        for (t in 0 until 40) {
+            sim.stepTick()
+            if (bag.state == BagState.FALLING && crawler.squashedByBagId == bag.id) break
+        }
+        assertEquals(BagState.FALLING, bag.state)
+        assertEquals(bag.id, crawler.squashedByBagId)
+
+        // Position an active Burrower (hnt = 5) at x = bag.x - 16 so stepFallingBag does not
+        // catch it (abs(dx) == 16 is not < 16), then Burrower steps RIGHT by 4 into bag's
+        // blocking box (abs(dx) == 12 < CELL_W=20) on the very same tick.
+        val burrower = sim.enemies[1].apply {
+            active = true
+            alive = true
+            kind = EnemyKind.BURROWER
+            hnt = 5
+            x = bag.x - 16
+            y = bag.y + DigConstants.BAG_FALL_DY
+            dir = Direction.RIGHT
+            stime = 0
+            pauseTicks = 0
+            squashedByBagId = -1
+        }
+
+        sim.stepTick()
+        assertNotEquals("Burrower must not destroy a FALLING bag", BagState.GONE, bag.state)
+
+        // Finish the drop and verify no enemy is left orphaned with squashedByBagId >= 0
+        repeat(25) { sim.stepTick() }
+        assertFalse("Squashed crawler must be dead after landing", crawler.alive)
+        assertFalse("Squashed crawler must be inactive after landing", crawler.active)
+        assertEquals(-1, crawler.squashedByBagId)
+        for (e in sim.enemies) {
+            if (e.active) {
+                assertEquals("No active enemy may remain orphaned under a bag", -1, e.squashedByBagId)
+            }
+        }
+        assertTrue("Burrower slot remains valid", burrower.slot == 1)
+    }
+
+    @Test
+    fun `landing bag destroying an underlying bag also kills enemies squashed by that underlying bag`() {
+        val (sim, topBag) = setupCustomBagSim(4, 1)
+        for (v in 2..4) {
+            sim.tunnelField.carveAt(4 * DigConstants.CELL_W, v * DigConstants.CELL_H, Direction.DOWN)
+        }
+        sim.player.x = 0
+        sim.player.y = 9 * DigConstants.CELL_H
+        sim.player.invincibleTicks = 200
+
+        // Underlying bag at landing cell (4, 4) with an enemy bound to it
+        val bottomBag = BagEntity(1, 4 * DigConstants.CELL_W, 4 * DigConstants.CELL_H).apply {
+            state = BagState.INTACT
+        }
+        sim.bags.add(bottomBag)
+
+        val boundEnemy = sim.enemies[0].apply {
+            active = true
+            alive = true
+            x = bottomBag.x
+            y = bottomBag.y
+            squashedByBagId = bottomBag.id
+            stime = 0
+        }
+
+        // Drop topBag from (4, 1) onto (4, 4)
+        topBag.state = BagState.FALLING
+        topBag.fallh = 0
+        repeat(15) { sim.stepTick() }
+
+        assertEquals(BagState.GONE, bottomBag.state)
+        assertFalse("Enemy bound to destroyed underlying bag must be killed", boundEnemy.alive)
+        assertFalse("Enemy bound to destroyed underlying bag must be inactive", boundEnemy.active)
+        assertEquals(-1, boundEnemy.squashedByBagId)
     }
 }

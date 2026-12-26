@@ -2,6 +2,8 @@ package com.happypuppy.simpledig.sim
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -231,5 +233,78 @@ class DigSimulationTest {
         val totalDeathSec =
             (DigConstants.DEATH_ANIM_TICKS + DigConstants.DEATH_TOMBSTONE_TICKS) * DigConstants.LOGICAL_TICK_SEC
         assertTrue("Expected death sequence >= 5.60s, was $totalDeathSec", totalDeathSec >= 5.60f)
+    }
+
+    @Test
+    fun `pauseGame freezes PLAYER_DYING sequence and resumeGame restores PLAYER_DYING`() {
+        val sim = DigSimulation()
+        sim.startNewGame()
+        sim.player.invincibleTicks = 0
+        sim.enemies[0].apply {
+            active = true
+            alive = true
+            x = sim.player.x
+            y = sim.player.y
+            stime = 0
+        }
+        sim.stepTick()
+        assertEquals(GamePhase.PLAYER_DYING, sim.phase)
+
+        sim.pauseGame()
+        assertEquals(GamePhase.PAUSED, sim.phase)
+
+        // Stepping while paused must freeze the death countdown
+        repeat(DigConstants.DEATH_ANIM_TICKS + DigConstants.DEATH_TOMBSTONE_TICKS) {
+            sim.stepTick()
+        }
+        assertEquals(GamePhase.PAUSED, sim.phase)
+        assertEquals(DigConstants.STARTING_LIVES, sim.lives)
+
+        // Resuming returns to PLAYER_DYING and finishes respawn cleanly
+        sim.resumeGame()
+        assertEquals(GamePhase.PLAYER_DYING, sim.phase)
+        repeat(DigConstants.DEATH_ANIM_TICKS + DigConstants.DEATH_TOMBSTONE_TICKS) {
+            sim.stepTick()
+        }
+        assertEquals(GamePhase.PLAYING, sim.phase)
+        assertEquals(DigConstants.STARTING_LIVES - 1, sim.lives)
+
+        // Starting a new game after pausing during PLAYER_DYING resets phaseBeforePause to PLAYING
+        sim.player.invincibleTicks = 0
+        sim.enemies[0].apply {
+            active = true
+            alive = true
+            x = sim.player.x
+            y = sim.player.y
+            stime = 0
+        }
+        sim.stepTick()
+        assertEquals(GamePhase.PLAYER_DYING, sim.phase)
+        sim.pauseGame()
+        sim.startNewGame()
+        assertEquals(GamePhase.PLAYING, sim.phase)
+        sim.pauseGame()
+        sim.resumeGame()
+        assertEquals(GamePhase.PLAYING, sim.phase)
+    }
+
+    @Test
+    fun `hudSnapshot returns cached instance when scalar fields are unchanged`() {
+        val sim = DigSimulation()
+        val snapReady1 = sim.hudSnapshot()
+        val snapReady2 = sim.hudSnapshot()
+        assertSame(snapReady1, snapReady2)
+
+        sim.startNewGame()
+        val snapPlay1 = sim.hudSnapshot()
+        assertNotSame(snapReady1, snapPlay1)
+        assertSame(snapPlay1, sim.hudSnapshot())
+
+        // Fireball changes fireReady and fireRechargeProgress -> refreshed snapshot
+        sim.requestFire()
+        sim.stepTick()
+        val snapFired = sim.hudSnapshot()
+        assertNotSame(snapPlay1, snapFired)
+        assertSame(snapFired, sim.hudSnapshot())
     }
 }

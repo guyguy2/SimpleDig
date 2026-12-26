@@ -3,6 +3,7 @@ package com.happypuppy.simpledig.render
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.glutils.PixmapTextureData
 import com.happypuppy.simpledig.sim.DigConstants
 import com.happypuppy.simpledig.sim.SoilTheme
 import com.happypuppy.simpledig.sim.TunnelField
@@ -19,7 +20,8 @@ class DirtMaskRenderer(
     private val maskPixmap = Pixmap(MASK_W, MASK_H, Pixmap.Format.RGBA8888).apply {
         blending = Pixmap.Blending.None
     }
-    val texture: Texture = Texture(maskPixmap).apply {
+    private val textureData = PixmapTextureData(maskPixmap, null, false, false, true)
+    val texture: Texture = Texture(textureData).apply {
         setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
     }
 
@@ -54,7 +56,7 @@ class DirtMaskRenderer(
         }
 
         if (anyDirty) {
-            texture.draw(maskPixmap, 0, 0)
+            texture.load(textureData)
         }
     }
 

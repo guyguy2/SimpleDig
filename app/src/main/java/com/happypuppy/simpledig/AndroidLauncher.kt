@@ -18,10 +18,12 @@ import com.badlogic.gdx.backends.android.AndroidApplication
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration
 import com.happypuppy.simpledig.input.EmulatorArrowKeyRemapper
 import com.happypuppy.simpledig.ui.AppBuildInfo
+import com.happypuppy.simpledig.ui.SafeAreaInsetsHolder
 
 class AndroidLauncher : AndroidApplication() {
     @Volatile
     private var firstFrameRendered: Boolean = false
+    private val safeAreaInsetsHolder = SafeAreaInsetsHolder()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -42,15 +44,45 @@ class AndroidLauncher : AndroidApplication() {
                 onRateApp = { openPlayStore() },
                 onOpenPrivacyPolicy = { openExternalUrl(SimpleDigGdxGame.PRIVACY_POLICY_URL) },
                 onFirstFrameRendered = { firstFrameRendered = true },
+                safeAreaInsetsHolder = safeAreaInsetsHolder,
             ),
             config,
         )
+        installSafeAreaInsetsListener()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             configureEdgeToEdgeDarkSystemBars()
+            window.decorView.requestApplyInsets()
+        }
+    }
+
+    private fun installSafeAreaInsetsListener() {
+        window.decorView.setOnApplyWindowInsetsListener { view, insets ->
+            updateSafeAreaInsets(insets)
+            view.onApplyWindowInsets(insets)
+        }
+        window.decorView.rootWindowInsets?.let { updateSafeAreaInsets(it) }
+        window.decorView.requestApplyInsets()
+    }
+
+    private fun updateSafeAreaInsets(insets: WindowInsets) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val cutout = insets.getInsets(WindowInsets.Type.displayCutout())
+            val gestures = insets.getInsets(WindowInsets.Type.systemGestures())
+            val mandatoryGestures = insets.getInsets(WindowInsets.Type.mandatorySystemGestures())
+            safeAreaInsetsHolder.leftPx = maxOf(cutout.left, gestures.left)
+            safeAreaInsetsHolder.rightPx = maxOf(cutout.right, gestures.right)
+            safeAreaInsetsHolder.topPx = cutout.top
+            safeAreaInsetsHolder.bottomPx = maxOf(cutout.bottom, mandatoryGestures.bottom)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val cutout = insets.displayCutout
+            safeAreaInsetsHolder.leftPx = cutout?.safeInsetLeft ?: 0
+            safeAreaInsetsHolder.rightPx = cutout?.safeInsetRight ?: 0
+            safeAreaInsetsHolder.topPx = cutout?.safeInsetTop ?: 0
+            safeAreaInsetsHolder.bottomPx = cutout?.safeInsetBottom ?: 0
         }
     }
 

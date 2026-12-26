@@ -222,4 +222,71 @@ class FireballAndBonusTest {
         repeat(5) { sim.stepTick() }
         assertTrue(f.x < 5 * DigConstants.CELL_W)
     }
+
+    @Test
+    fun `shooting bonus cherry destroys it without respawning on the same tick`() {
+        val sim = DigSimulation()
+        sim.startNewGame()
+        sim.tunnelField.initFromLayout(List(DigConstants.MHEIGHT) { "SHHHHHHHHHHHHHS" })
+        sim.bags.clear()
+        sim.player.invincibleTicks = 600
+
+        var sawCherry = false
+        for (t in 0 until 600) {
+            if (sim.bonusCherryVisible) {
+                sawCherry = true
+                break
+            }
+            val target = sim.enemies.firstOrNull { it.active && it.alive }
+            if (target != null && !sim.fireball.active && sim.fireRechargeRemaining == 0) {
+                sim.player.x = (target.x - 2 * DigConstants.CELL_W).coerceAtLeast(0)
+                sim.player.y = target.y
+                sim.player.dir = Direction.RIGHT
+                sim.requestFire()
+            }
+            sim.stepTick()
+        }
+        assertTrue("Expected bonus cherry to spawn", sawCherry)
+
+        // Clear any stray in-flight fireball and keep one stunned enemy alive while fire recharges
+        sim.fireball.reset()
+        sim.player.x = 0
+        sim.player.y = 9 * DigConstants.CELL_H
+        sim.enemies[0].apply {
+            active = true
+            alive = true
+            x = 0
+            y = 5 * DigConstants.CELL_H
+            stime = 200
+            squashedByBagId = -1
+        }
+        repeat(100) {
+            if (sim.fireRechargeRemaining > 0) sim.stepTick()
+        }
+        assertTrue(sim.bonusCherryVisible)
+
+        val events = ArrayList<DigEvent>()
+        sim.drainEvents(events)
+        events.clear()
+
+        // Shoot the bonus cherry at (14, 0) from (12, 0)
+        sim.player.x = 12 * DigConstants.CELL_W
+        sim.player.y = 0
+        sim.player.dir = Direction.RIGHT
+        sim.setMoveInput(Direction.NONE)
+        sim.requestFire()
+
+        repeat(10) {
+            sim.stepTick()
+            sim.drainEvents(events)
+        }
+
+        assertFalse("Bonus cherry must stay hidden after being shot", sim.bonusCherryVisible)
+        assertTrue("Bonus cherry should be marked consumed for the level", sim.bonusCollectedThisLevel)
+        assertFalse("Shooting cherry must not activate bonus mode", sim.bonusActive)
+        assertFalse(
+            "Shooting cherry must not emit a duplicate BonusCherrySpawned event",
+            events.any { it is DigEvent.BonusCherrySpawned },
+        )
+    }
 }

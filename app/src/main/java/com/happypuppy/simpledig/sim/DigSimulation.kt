@@ -80,6 +80,12 @@ class DigSimulation(
     private var nextExtraLifeStep: Int = 0
     private var deathTicksRemaining: Int = 0
     private var levelCompleteTicksRemaining: Int = 0
+    private var phaseBeforePause: GamePhase = GamePhase.PLAYING
+
+    // Reusable scratch collections & cached HUD snapshot (allocation-free hot path)
+    private val scratchRankedDirs: Array<Direction> = Array(4) { Direction.LEFT }
+    private val scratchPushChain: ArrayList<BagEntity> = ArrayList(DigConstants.MAX_BAGS)
+    private var cachedHudSnapshot: HudSnapshot? = null
 
     // Input state
     private var activeMoveInput: Direction = Direction.NONE
@@ -97,6 +103,7 @@ class DigSimulation(
         level = 1
         lives = DigConstants.STARTING_LIVES
         nextExtraLifeStep = 0
+        phaseBeforePause = GamePhase.PLAYING
         activeMoveInput = Direction.NONE
         queuedTurnInput = Direction.NONE
         fireRequested = false
@@ -106,14 +113,15 @@ class DigSimulation(
     }
 
     fun pauseGame() {
-        if (phase == GamePhase.PLAYING) {
+        if (phase == GamePhase.PLAYING || phase == GamePhase.PLAYER_DYING) {
+            phaseBeforePause = phase
             phase = GamePhase.PAUSED
         }
     }
 
     fun resumeGame() {
         if (phase == GamePhase.PAUSED) {
-            phase = GamePhase.PLAYING
+            phase = phaseBeforePause
         }
     }
 
@@ -126,6 +134,7 @@ class DigSimulation(
         level = 1
         lives = DigConstants.STARTING_LIVES
         nextExtraLifeStep = 0
+        phaseBeforePause = GamePhase.PLAYING
         loadLevel(1)
         phase = GamePhase.READY
     }
@@ -156,7 +165,14 @@ class DigSimulation(
         h in 0 until DigConstants.MWIDTH && v in 0 until DigConstants.MHEIGHT &&
             emeraldGrid[v * DigConstants.MWIDTH + h]
 
-    fun activeEnemyCount(): Int = enemies.count { it.active && it.alive }
+    fun activeEnemyCount(): Int {
+        var count = 0
+        for (i in 0 until enemies.size) {
+            val e = enemies[i]
+            if (e.active && e.alive) count++
+        }
+        return count
+    }
 
     fun drainEvents(out: MutableList<DigEvent>) {
         if (eventQueue.isNotEmpty()) {
@@ -165,24 +181,47 @@ class DigSimulation(
         }
     }
 
-    fun hudSnapshot(): HudSnapshot = HudSnapshot(
-        phase = phase,
-        score = score,
-        highScore = highScore,
-        level = level,
-        lives = lives,
-        emeraldsRemaining = emeraldsRemaining,
-        bonusActive = bonusActive,
-        bonusTimeLeft = bonusTimeLeft,
-        fireRechargeProgress = if (fireRechargeTicksTotal > 0) {
+    fun hudSnapshot(): HudSnapshot {
+        val rechargeProgress = if (fireRechargeTicksTotal > 0) {
             1f - (fireRechargeRemaining.toFloat() / fireRechargeTicksTotal.toFloat()).coerceIn(0f, 1f)
         } else {
             1f
-        },
-        fireReady = !fireball.active && fireRechargeRemaining == 0,
-        isNewBest = isNewBest,
-        soilTheme = soilTheme,
-    )
+        }
+        val fireReady = !fireball.active && fireRechargeRemaining == 0
+        val cached = cachedHudSnapshot
+        if (cached != null &&
+            cached.phase == phase &&
+            cached.score == score &&
+            cached.highScore == highScore &&
+            cached.level == level &&
+            cached.lives == lives &&
+            cached.emeraldsRemaining == emeraldsRemaining &&
+            cached.bonusActive == bonusActive &&
+            cached.bonusTimeLeft == bonusTimeLeft &&
+            cached.fireRechargeProgress == rechargeProgress &&
+            cached.fireReady == fireReady &&
+            cached.isNewBest == isNewBest &&
+            cached.soilTheme == soilTheme
+        ) {
+            return cached
+        }
+        val next = HudSnapshot(
+            phase = phase,
+            score = score,
+            highScore = highScore,
+            level = level,
+            lives = lives,
+            emeraldsRemaining = emeraldsRemaining,
+            bonusActive = bonusActive,
+            bonusTimeLeft = bonusTimeLeft,
+            fireRechargeProgress = rechargeProgress,
+            fireReady = fireReady,
+            isNewBest = isNewBest,
+            soilTheme = soilTheme,
+        )
+        cachedHudSnapshot = next
+        return next
+    }
 
     fun loadLevel(targetLevel: Int) {
         level = targetLevel.coerceAtLeast(1)
@@ -320,8 +359,8 @@ class DigSimulation(
     private fun snapshotAllPositions() {
         player.snapshotPrev()
         fireball.snapshotPrev()
-        for (bag in bags) bag.snapshotPrev()
-        for (enemy in enemies) enemy.snapshotPrev()
+        for (i in 0 until bags.size) bags[i].snapshotPrev()
+        for (i in 0 until enemies.size) enemies[i].snapshotPrev()
     }
 
     private fun stepPlayer() {
@@ -427,7 +466,8 @@ class DigSimulation(
         }
 
         // Broken gold pickup
-        for (bag in bags) {
+        for (i in 0 until bags.size) {
+            val bag = bags[i]
             if (bag.state == BagState.BROKEN_GOLD &&
                 abs(player.x - bag.x) < 12 &&
                 abs(player.y - bag.y) < 12
@@ -447,7 +487,8 @@ class DigSimulation(
         }
 
         // Enemy contact (eat in bonus mode, else die if not invincible)
-        for (enemy in enemies) {
+        for (i in 0 until enemies.size) {
+            val enemy = enemies[i]
             if (!enemy.active || !enemy.alive || enemy.squashedByBagId >= 0) continue
             if (abs(player.x - enemy.x) < 12 && abs(player.y - enemy.y) < 12) {
                 if (bonusActive) {
@@ -551,9 +592,15 @@ class DigSimulation(
             fireball.y = nextY
 
             // Hit live enemy
-            val hitEnemy = enemies.firstOrNull {
-                it.active && it.alive && it.squashedByBagId < 0 &&
-                    abs(fireball.x - it.x) < 14 && abs(fireball.y - it.y) < 13
+            var hitEnemy: EnemyEntity? = null
+            for (i in 0 until enemies.size) {
+                val e = enemies[i]
+                if (e.active && e.alive && e.squashedByBagId < 0 &&
+                    abs(fireball.x - e.x) < 14 && abs(fireball.y - e.y) < 13
+                ) {
+                    hitEnemy = e
+                    break
+                }
             }
             if (hitEnemy != null) {
                 hitEnemy.active = false
@@ -567,8 +614,13 @@ class DigSimulation(
             }
 
             // Hit bag
-            val hitBag = bags.firstOrNull {
-                it.isSolidForBlocking && abs(fireball.x - it.x) < 14 && abs(fireball.y - it.y) < 13
+            var hitBag: BagEntity? = null
+            for (i in 0 until bags.size) {
+                val b = bags[i]
+                if (b.isSolidForBlocking && abs(fireball.x - b.x) < 14 && abs(fireball.y - b.y) < 13) {
+                    hitBag = b
+                    break
+                }
             }
             if (hitBag != null) {
                 explodeFireball()
@@ -581,6 +633,7 @@ class DigSimulation(
                 abs(fireball.y - DigConstants.MONSTER_SPAWN_V * DigConstants.CELL_H) < 12
             ) {
                 bonusCherryVisible = false
+                bonusCollectedThisLevel = true
                 explodeFireball()
                 return
             }
@@ -602,7 +655,8 @@ class DigSimulation(
     private fun stepBags() {
         val goldLife = LevelCatalog.goldTimeTicks(level)
 
-        for (bag in bags) {
+        for (i in 0 until bags.size) {
+            val bag = bags[i]
             when (bag.state) {
                 BagState.GONE -> continue
                 BagState.BROKEN_GOLD -> {
@@ -658,7 +712,8 @@ class DigSimulation(
         }
 
         // Scare upward-moving enemies in the same column
-        for (enemy in enemies) {
+        for (i in 0 until enemies.size) {
+            val enemy = enemies[i]
             if (!enemy.active || !enemy.alive || enemy.squashedByBagId >= 0) continue
             if (enemy.h == bag.h && enemy.v >= bag.v && enemy.dir == Direction.UP) {
                 enemy.dir = Direction.DOWN
@@ -670,7 +725,8 @@ class DigSimulation(
         }
 
         // Drag squashed enemies downward with the bag
-        for (enemy in enemies) {
+        for (i in 0 until enemies.size) {
+            val enemy = enemies[i]
             if (enemy.active && enemy.alive && enemy.squashedByBagId == bag.id) {
                 enemy.x = bag.x
                 enemy.y = bag.y
@@ -696,10 +752,10 @@ class DigSimulation(
         }
     }
 
-    private fun landFallingBag(bag: BagEntity) {
-        // Squash any dragged enemies
-        for (enemy in enemies) {
-            if (enemy.active && enemy.alive && enemy.squashedByBagId == bag.id) {
+    private fun killEnemiesSquashedBy(bagId: Int) {
+        for (i in 0 until enemies.size) {
+            val enemy = enemies[i]
+            if (enemy.active && enemy.alive && enemy.squashedByBagId == bagId) {
                 enemy.active = false
                 enemy.alive = false
                 enemy.squashedByBagId = -1
@@ -709,12 +765,19 @@ class DigSimulation(
                 )
             }
         }
+    }
+
+    private fun landFallingBag(bag: BagEntity) {
+        // Squash any dragged enemies
+        killEnemiesSquashedBy(bag.id)
 
         // Remove any underlying bag at the landing cell
-        for (other in bags) {
+        for (i in 0 until bags.size) {
+            val other = bags[i]
             if (other.id != bag.id && other.state != BagState.GONE &&
                 other.h == bag.h && other.v == bag.v
             ) {
+                killEnemiesSquashedBy(other.id)
                 other.state = BagState.GONE
             }
         }
@@ -736,10 +799,15 @@ class DigSimulation(
         return verticallyUnder && player.dir.isVertical() && activeMoveInput.isVertical()
     }
 
-    private fun findOverlappingSolidBag(ex: Int, ey: Int): BagEntity? =
-        bags.firstOrNull {
-            it.isSolidForBlocking && abs(ex - it.x) < DigConstants.CELL_W && abs(ey - it.y) < DigConstants.CELL_H
+    private fun findOverlappingSolidBag(ex: Int, ey: Int): BagEntity? {
+        for (i in 0 until bags.size) {
+            val b = bags[i]
+            if (b.isSolidForBlocking && abs(ex - b.x) < DigConstants.CELL_W && abs(ey - b.y) < DigConstants.CELL_H) {
+                return b
+            }
         }
+        return null
+    }
 
     /**
      * Attempts to push [headBag] (and any adjacent resting bags ahead of it) horizontally in [dir].
@@ -748,7 +816,8 @@ class DigSimulation(
         if (!dir.isHorizontal()) return false
         if (headBag.state == BagState.FALLING || headBag.yr != 0) return false
 
-        val chain = ArrayList<BagEntity>(4)
+        val chain = scratchPushChain
+        chain.clear()
         var current: BagEntity? = headBag
         val dx = dir.dx * DigConstants.STEP_X
 
@@ -761,7 +830,8 @@ class DigSimulation(
             ) {
                 return false
             }
-            for (enemy in enemies) {
+            for (i in 0 until enemies.size) {
+                val enemy = enemies[i]
                 if (enemy.active && enemy.alive && enemy.squashedByBagId < 0 &&
                     abs(targetX - enemy.x) < DigConstants.CELL_W &&
                     abs(current.y - enemy.y) < DigConstants.CELL_H
@@ -770,15 +840,24 @@ class DigSimulation(
                 }
             }
             chain.add(current)
-            val nextBag = bags.firstOrNull {
-                it !in chain && it.isSolidForBlocking &&
-                    abs(targetX - it.x) < DigConstants.CELL_W &&
-                    abs(current!!.y - it.y) < DigConstants.CELL_H
+            val currY = current.y
+            var nextBag: BagEntity? = null
+            for (i in 0 until bags.size) {
+                val b = bags[i]
+                if (b.isSolidForBlocking &&
+                    abs(targetX - b.x) < DigConstants.CELL_W &&
+                    abs(currY - b.y) < DigConstants.CELL_H &&
+                    !chain.contains(b)
+                ) {
+                    nextBag = b
+                    break
+                }
             }
             current = nextBag
         }
 
-        for (b in chain) {
+        for (i in 0 until chain.size) {
+            val b = chain[i]
             b.x += dx
             tunnelField.carveAt(b.x, b.y, dir)
             if (b.xr == 0 && b.v < DigConstants.MHEIGHT - 1 && !tunnelField.hasBagSupport(b.h, b.v)) {
@@ -801,7 +880,14 @@ class DigSimulation(
         }
 
         if (nextMonTime == 0 && spawnedMonsters < totalMonsters && activeEnemyCount() < maxOnScreen) {
-            val slot = enemies.firstOrNull { !it.active }
+            var slot: EnemyEntity? = null
+            for (i in 0 until enemies.size) {
+                val e = enemies[i]
+                if (!e.active) {
+                    slot = e
+                    break
+                }
+            }
             if (slot != null) {
                 slot.active = true
                 slot.alive = true
@@ -835,7 +921,8 @@ class DigSimulation(
         val frustrationLimit = LevelCatalog.frustrationThreshold(level)
         val revertLimit = LevelCatalog.burrowerRevertThreshold(level)
 
-        for (enemy in enemies) {
+        for (i in 0 until enemies.size) {
+            val enemy = enemies[i]
             if (!enemy.active || !enemy.alive || enemy.squashedByBagId >= 0) continue
 
             if (enemy.stime > 0) {
@@ -897,9 +984,15 @@ class DigSimulation(
         enemy.animToggle = !enemy.animToggle
 
         // Monster-monster collision
-        val collidedPeer = enemies.firstOrNull {
-            it.slot != enemy.slot && it.active && it.alive && it.squashedByBagId < 0 &&
-                abs(it.x - enemy.x) < 14 && abs(it.y - enemy.y) < 13
+        var collidedPeer: EnemyEntity? = null
+        for (i in 0 until enemies.size) {
+            val e = enemies[i]
+            if (e.slot != enemy.slot && e.active && e.alive && e.squashedByBagId < 0 &&
+                abs(e.x - enemy.x) < 14 && abs(e.y - enemy.y) < 13
+            ) {
+                collidedPeer = e
+                break
+            }
         }
         if (collidedPeer != null) {
             enemy.pauseTicks++
@@ -918,8 +1011,9 @@ class DigSimulation(
         // Bag interaction
         val hitBag = findOverlappingSolidBag(enemy.x, enemy.y)
         if (hitBag != null) {
-            if (enemy.kind == EnemyKind.BURROWER && enemy.hnt > 1) {
-                // Burrower destroys bags once active (hnt > 1)
+            if (enemy.kind == EnemyKind.BURROWER && enemy.hnt > 1 && hitBag.state != BagState.FALLING) {
+                // Burrower destroys resting/wobbling bags once active (hnt > 1), never falling bags
+                killEnemiesSquashedBy(hitBag.id)
                 hitBag.state = BagState.GONE
             } else if (dir.isHorizontal()) {
                 val pushed = pushBagChain(hitBag, dir, isPlayer = false)
@@ -950,7 +1044,8 @@ class DigSimulation(
         }
 
         // Broken gold eaten by enemy (0 pts)
-        for (bag in bags) {
+        for (i in 0 until bags.size) {
+            val bag = bags[i]
             if (bag.state == BagState.BROKEN_GOLD &&
                 abs(enemy.x - bag.x) < 12 && abs(enemy.y - bag.y) < 12
             ) {
@@ -990,7 +1085,7 @@ class DigSimulation(
         val horizPrimary = if (dx >= 0) Direction.RIGHT else Direction.LEFT
         val vertPrimary = if (dy >= 0) Direction.DOWN else Direction.UP
 
-        val ranked = Array(4) { Direction.LEFT }
+        val ranked = scratchRankedDirs
         if (abs(dy) > abs(dx)) {
             ranked[0] = vertPrimary
             ranked[1] = horizPrimary
@@ -1016,7 +1111,13 @@ class DigSimulation(
         // Demote reverse(currentDir) to p4 unless forced into a dead end
         val rev = enemy.dir.reverse()
         if (rev != Direction.NONE) {
-            val revIdx = ranked.indexOf(rev)
+            var revIdx = -1
+            for (i in 0 until 4) {
+                if (ranked[i] == rev) {
+                    revIdx = i
+                    break
+                }
+            }
             if (revIdx in 0..2) {
                 for (i in revIdx until 3) {
                     ranked[i] = ranked[i + 1]
@@ -1034,7 +1135,8 @@ class DigSimulation(
 
         if (enemy.kind == EnemyKind.BURROWER) {
             // Keep inside playfield bounds
-            for (d in ranked) {
+            for (i in 0 until 4) {
+                val d = ranked[i]
                 if (canMoveInsideBounds(d, enemy.h, enemy.v)) {
                     return d
                 }
@@ -1043,12 +1145,14 @@ class DigSimulation(
         }
 
         // Crawler picks first priority direction with clear tunnel
-        for (d in ranked) {
+        for (i in 0 until 4) {
+            val d = ranked[i]
             if (tunnelField.isFieldClear(d, enemy.h, enemy.v)) {
                 return d
             }
         }
-        return enemy.dir.reverse().takeIf { tunnelField.isFieldClear(it, enemy.h, enemy.v) } ?: enemy.dir
+        val fallback = enemy.dir.reverse()
+        return if (tunnelField.isFieldClear(fallback, enemy.h, enemy.v)) fallback else enemy.dir
     }
 
     private fun canMoveInsideBounds(dir: Direction, h: Int, v: Int): Boolean = when (dir) {

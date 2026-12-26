@@ -6,6 +6,8 @@ package com.happypuppy.simpledig.ui
  */
 object DigUiTypography {
     const val MIN_TOUCH_TARGET: Float = 48f
+    /** Physical >= 48dp touch floor on a 411dp-tall landscape phone (64 * 411 / 540 = 48.7dp). */
+    const val MIN_PHYSICAL_TOUCH_TARGET: Float = 64f
     const val ATLAS_EM_SIZE: Float = 36f
     const val ATLAS_GLYPH_OVERHANG: Float = 4f
     const val MAX_CRISP_SCALE: Float = 1.0f
@@ -71,7 +73,58 @@ data class UiRect(
 
     fun contains(px: Float, py: Float): Boolean =
         px >= x && px <= right && py >= y && py <= top
+
+    fun expandedToMinTouch(minSize: Float = DigUiTypography.MIN_PHYSICAL_TOUCH_TARGET): UiRect {
+        val targetW = maxOf(w, minSize)
+        val targetH = maxOf(h, minSize)
+        val dx = (targetW - w) * 0.5f
+        val dy = (targetH - h) * 0.5f
+        return UiRect(x - dx, y - dy, targetW, targetH)
+    }
 }
+
+data class SafeAreaInsets(
+    val left: Float = 0f,
+    val top: Float = 0f,
+    val right: Float = 0f,
+    val bottom: Float = 0f,
+) {
+    companion object {
+        val ZERO: SafeAreaInsets = SafeAreaInsets()
+    }
+}
+
+/**
+ * Thread-safe, allocation-free pixel inset holder written on the Android UI thread by
+ * OnApplyWindowInsetsListener and polled on the libGDX GL thread.
+ */
+class SafeAreaInsetsHolder {
+    @Volatile var leftPx: Int = 0
+    @Volatile var topPx: Int = 0
+    @Volatile var rightPx: Int = 0
+    @Volatile var bottomPx: Int = 0
+}
+
+data class HudBarLayout(
+    val hudY: Float,
+    val hudTop: Float,
+    val safeLeft: Float,
+    val safeRight: Float,
+    val scoreX: Float,
+    val hiX: Float,
+    val levelX: Float,
+    val livesStartX: Float,
+    val bonusX: Float,
+    val pauseVisualRect: UiRect,
+    val pauseHitRect: UiRect,
+)
+
+data class GutterControlLayout(
+    val dpadCenterX: Float,
+    val dpadCenterY: Float,
+    val fireCenterX: Float,
+    val fireCenterY: Float,
+)
 
 object DigUiLayout {
     const val WORLD_W: Float = 960f
@@ -80,8 +133,14 @@ object DigUiLayout {
     const val PLAY_AREA_H: Float = WORLD_H - HUD_HEIGHT
     const val WORLD_CX: Float = WORLD_W * 0.5f
 
+    const val BOARD_X: Float = 135f
+    const val BOARD_Y: Float = 14f
+    const val BOARD_W: Float = 690f
+    const val BOARD_H: Float = 460f
+
     object Hud {
         const val SAFE_INSET_X: Float = 28f
+        const val CUTOUT_PADDING_X: Float = 8f
         const val HI_SCORE_OFFSET_X: Float = 190f
         const val LEVEL_X: Float = 395f
         const val LIVES_START_X: Float = 560f
@@ -93,17 +152,86 @@ object DigUiLayout {
         const val PAUSE_BTN_OFFSET_Y: Float = 2f
         const val TEXT_OFFSET_Y: Float = 27f
         const val LIFE_CENTER_OFFSET_Y: Float = 26f
+        private const val WORST_HI_CLEARANCE_X: Float = 128f
+        private const val WORST_BONUS_WIDTH_X: Float = 102f
 
-        fun pauseRect(leftX: Float, bottomY: Float, fullW: Float, fullH: Float): UiRect {
-            val safeRight = leftX + fullW - SAFE_INSET_X
-            val hudY = bottomY + fullH - HUD_HEIGHT
-            return UiRect(
+        fun computeLayout(
+            leftX: Float,
+            bottomY: Float,
+            fullW: Float,
+            fullH: Float,
+            safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
+        ): HudBarLayout {
+            val topY = bottomY + fullH
+            val hudTop = topY - safeInsets.top.coerceAtLeast(0f)
+            val hudY = hudTop - HUD_HEIGHT
+            val insetLeft = maxOf(
+                SAFE_INSET_X,
+                if (safeInsets.left > 0f) safeInsets.left + CUTOUT_PADDING_X else 0f,
+            )
+            val insetRight = maxOf(
+                SAFE_INSET_X,
+                if (safeInsets.right > 0f) safeInsets.right + CUTOUT_PADDING_X else 0f,
+            )
+            val safeLeft = leftX + insetLeft
+            val safeRight = leftX + fullW - insetRight
+
+            val pauseVisualRect = UiRect(
                 x = safeRight - PAUSE_BTN_W,
                 y = hudY + PAUSE_BTN_OFFSET_Y,
                 w = PAUSE_BTN_W,
                 h = PAUSE_BTN_H,
             )
+            val pauseHitW = maxOf(PAUSE_BTN_W, DigUiTypography.MIN_PHYSICAL_TOUCH_TARGET)
+            val pauseHitH = maxOf(PAUSE_BTN_H, DigUiTypography.MIN_PHYSICAL_TOUCH_TARGET)
+            val pauseHitRect = UiRect(
+                x = safeRight - pauseHitW,
+                y = hudTop - pauseHitH,
+                w = pauseHitW,
+                h = pauseHitH,
+            )
+
+            val scoreX = safeLeft
+            val hiX = safeLeft + HI_SCORE_OFFSET_X
+            val minLevelX = hiX + WORST_HI_CLEARANCE_X
+            val desiredShift = (minLevelX - LEVEL_X).coerceAtLeast(0f)
+            val maxShift = (pauseHitRect.x - 16f - (BONUS_X + WORST_BONUS_WIDTH_X)).coerceAtLeast(0f)
+            val appliedShift = desiredShift.coerceAtMost(maxShift)
+
+            return HudBarLayout(
+                hudY = hudY,
+                hudTop = hudTop,
+                safeLeft = safeLeft,
+                safeRight = safeRight,
+                scoreX = scoreX,
+                hiX = hiX,
+                levelX = LEVEL_X + appliedShift,
+                livesStartX = LIVES_START_X + appliedShift,
+                bonusX = BONUS_X + appliedShift,
+                pauseVisualRect = pauseVisualRect,
+                pauseHitRect = pauseHitRect,
+            )
         }
+
+        fun pauseRect(
+            leftX: Float,
+            bottomY: Float,
+            fullW: Float,
+            fullH: Float,
+            safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
+        ): UiRect = computeLayout(leftX, bottomY, fullW, fullH, safeInsets).pauseVisualRect
+
+        fun pauseHitRect(
+            leftX: Float,
+            bottomY: Float,
+            fullW: Float,
+            fullH: Float,
+            safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
+        ): UiRect = computeLayout(leftX, bottomY, fullW, fullH, safeInsets).pauseHitRect
+    }
+
+    object DPad {
+        const val RADIUS: Float = 56f
     }
 
     object FireButton {
@@ -114,17 +242,56 @@ object DigUiLayout {
         const val WAIT_TEXT: String = "WAIT"
     }
 
+    object GutterControls {
+        fun computeCenters(
+            leftX: Float,
+            worldW: Float,
+            bottomY: Float = 0f,
+            worldH: Float = WORLD_H,
+            safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
+        ): GutterControlLayout {
+            val safeLeftEdge = leftX + safeInsets.left.coerceAtLeast(0f)
+            val leftGutterW = BOARD_X - safeLeftEdge
+            val minDpadX = safeLeftEdge + DPad.RADIUS + 8f
+            val maxDpadX = (BOARD_X - 58f).coerceAtLeast(minDpadX)
+            val dpadCenterX = (safeLeftEdge + leftGutterW * 0.5f).coerceIn(minDpadX, maxDpadX)
+
+            val boardRight = BOARD_X + BOARD_W
+            val safeRightEdge = leftX + worldW - safeInsets.right.coerceAtLeast(0f)
+            val rightGutterW = safeRightEdge - boardRight
+            val maxFireX = safeRightEdge - FireButton.OUTER_RADIUS - 12f
+            val minFireX = (boardRight + 52f).coerceAtMost(maxFireX)
+            val fireCenterX = (boardRight + rightGutterW * 0.5f).coerceIn(minFireX, maxFireX)
+
+            val baseCenterY = BOARD_Y + BOARD_H * 0.44f
+            val minCenterY = bottomY + safeInsets.bottom.coerceAtLeast(0f) + DPad.RADIUS + 8f
+            val maxCenterY = (
+                bottomY + worldH - safeInsets.top.coerceAtLeast(0f) - HUD_HEIGHT - DPad.RADIUS - 8f
+                ).coerceAtLeast(minCenterY)
+            val centerY = baseCenterY.coerceIn(minCenterY, maxCenterY)
+
+            return GutterControlLayout(
+                dpadCenterX = dpadCenterX,
+                dpadCenterY = centerY,
+                fireCenterX = fireCenterX,
+                fireCenterY = centerY,
+            )
+        }
+    }
+
     object Ready {
         const val CARD_W: Float = 520f
-        const val CARD_H: Float = 332f
-        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 80f, CARD_W, CARD_H)
-        val startBtn: UiRect = UiRect(WORLD_CX - 180f, card.y + 86f, 360f, 52f)
-        val settingsBtn: UiRect = UiRect(WORLD_CX - 180f, card.y + 22f, 360f, 50f)
+        const val CARD_H: Float = 344f
+        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 74f, CARD_W, CARD_H)
+        val startBtn: UiRect = UiRect(WORLD_CX - 180f, card.y + 90f, 360f, 54f)
+        val settingsBtn: UiRect = UiRect(WORLD_CX - 180f, card.y + 22f, 360f, 52f)
+        val startBtnHit: UiRect = startBtn.expandedToMinTouch()
+        val settingsBtnHit: UiRect = settingsBtn.expandedToMinTouch()
 
-        val TITLE_Y: Float = card.y + 286f
-        val TAGLINE_Y: Float = card.y + 240f
-        val HINT_Y: Float = card.y + 204f
-        val HIGH_SCORE_Y: Float = card.y + 166f
+        val TITLE_Y: Float = card.y + 296f
+        val TAGLINE_Y: Float = card.y + 248f
+        val HINT_Y: Float = card.y + 212f
+        val HIGH_SCORE_Y: Float = card.y + 174f
 
         const val TITLE_TEXT: String = "RETRO DIGGER"
         const val TAGLINE_TEXT: String = "CARVE TUNNELS. DROP BAGS. GUARD THE GOLD."
@@ -136,14 +303,17 @@ object DigUiLayout {
 
     object Paused {
         const val CARD_W: Float = 440f
-        const val CARD_H: Float = 320f
-        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 84f, CARD_W, CARD_H)
-        val resumeBtn: UiRect = UiRect(WORLD_CX - 176f, card.y + 148f, 352f, 52f)
-        val settingsBtn: UiRect = UiRect(WORLD_CX - 176f, card.y + 84f, 352f, 50f)
-        val restartBtn: UiRect = UiRect(WORLD_CX - 176f, card.y + 20f, 352f, 50f)
+        const val CARD_H: Float = 336f
+        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 76f, CARD_W, CARD_H)
+        val resumeBtn: UiRect = UiRect(WORLD_CX - 176f, card.y + 156f, 352f, 54f)
+        val settingsBtn: UiRect = UiRect(WORLD_CX - 176f, card.y + 88f, 352f, 52f)
+        val restartBtn: UiRect = UiRect(WORLD_CX - 176f, card.y + 20f, 352f, 52f)
+        val resumeBtnHit: UiRect = resumeBtn.expandedToMinTouch()
+        val settingsBtnHit: UiRect = settingsBtn.expandedToMinTouch()
+        val restartBtnHit: UiRect = restartBtn.expandedToMinTouch()
 
-        val TITLE_Y: Float = card.y + 276f
-        val STATS_Y: Float = card.y + 230f
+        val TITLE_Y: Float = card.y + 290f
+        val STATS_Y: Float = card.y + 242f
 
         const val TITLE_TEXT: String = "MINE PAUSED"
         const val RESUME_TEXT: String = "RESUME"
@@ -164,15 +334,17 @@ object DigUiLayout {
 
     object GameOver {
         const val CARD_W: Float = 456f
-        const val CARD_H: Float = 332f
-        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 78f, CARD_W, CARD_H)
-        val playAgainBtn: UiRect = UiRect(WORLD_CX - 180f, card.y + 86f, 360f, 52f)
-        val mainMenuBtn: UiRect = UiRect(WORLD_CX - 180f, card.y + 22f, 360f, 50f)
+        const val CARD_H: Float = 344f
+        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 72f, CARD_W, CARD_H)
+        val playAgainBtn: UiRect = UiRect(WORLD_CX - 180f, card.y + 90f, 360f, 54f)
+        val mainMenuBtn: UiRect = UiRect(WORLD_CX - 180f, card.y + 22f, 360f, 52f)
+        val playAgainBtnHit: UiRect = playAgainBtn.expandedToMinTouch()
+        val mainMenuBtnHit: UiRect = mainMenuBtn.expandedToMinTouch()
 
-        val TITLE_Y: Float = card.y + 286f
-        val SUBTITLE_Y: Float = card.y + 242f
-        val FINAL_SCORE_Y: Float = card.y + 202f
-        val HIGH_SCORE_Y: Float = card.y + 166f
+        val TITLE_Y: Float = card.y + 296f
+        val SUBTITLE_Y: Float = card.y + 250f
+        val FINAL_SCORE_Y: Float = card.y + 210f
+        val HIGH_SCORE_Y: Float = card.y + 174f
 
         const val TITLE_TEXT: String = "GAME OVER"
         const val NEW_BEST_TEXT: String = "NEW HIGH SCORE!"
@@ -182,28 +354,38 @@ object DigUiLayout {
 
     object Settings {
         const val CARD_W: Float = 704f
-        const val CARD_H: Float = 416f
+        const val CARD_H: Float = 448f
         const val ROW_ICON_OFFSET_X: Float = 24f
         const val ROW_TEXT_INSET_X: Float = 44f
         const val ROW_VALUE_INSET_X: Float = 16f
         const val COL_GAP: Float = 12f
         const val COL_W: Float = 324f
         const val FULL_ROW_W: Float = COL_W * 2f + COL_GAP // 660
-        const val ROW_H: Float = 50f
+        const val ROW_H: Float = 54f
 
-        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 36f, CARD_W, CARD_H)
+        val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 20f, CARD_W, CARD_H)
         private val leftColX: Float = WORLD_CX - FULL_ROW_W * 0.5f
         private val rightColX: Float = leftColX + COL_W + COL_GAP
 
-        val closeBtn: UiRect = UiRect(card.right - 60f, card.top - 58f, 48f, 48f)
-        val soundRow: UiRect = UiRect(leftColX, card.y + 286f, COL_W, ROW_H)
-        val musicRow: UiRect = UiRect(rightColX, card.y + 286f, COL_W, ROW_H)
-        val hapticsRow: UiRect = UiRect(leftColX, card.y + 224f, COL_W, ROW_H)
-        val reducedMotionRow: UiRect = UiRect(rightColX, card.y + 224f, COL_W, ROW_H)
-        val controlsRow: UiRect = UiRect(leftColX, card.y + 162f, FULL_ROW_W, ROW_H)
-        val resetBestRow: UiRect = UiRect(leftColX, card.y + 96f, COL_W, ROW_H)
-        val aboutRow: UiRect = UiRect(rightColX, card.y + 96f, COL_W, ROW_H)
-        val doneBtn: UiRect = UiRect(WORLD_CX - 130f, card.y + 22f, 260f, 52f)
+        val closeBtn: UiRect = UiRect(card.right - 66f, card.top - 66f, 54f, 54f)
+        val soundRow: UiRect = UiRect(leftColX, card.y + 288f, COL_W, ROW_H)
+        val musicRow: UiRect = UiRect(rightColX, card.y + 288f, COL_W, ROW_H)
+        val hapticsRow: UiRect = UiRect(leftColX, card.y + 220f, COL_W, ROW_H)
+        val reducedMotionRow: UiRect = UiRect(rightColX, card.y + 220f, COL_W, ROW_H)
+        val controlsRow: UiRect = UiRect(leftColX, card.y + 152f, FULL_ROW_W, ROW_H)
+        val resetBestRow: UiRect = UiRect(leftColX, card.y + 84f, COL_W, ROW_H)
+        val aboutRow: UiRect = UiRect(rightColX, card.y + 84f, COL_W, ROW_H)
+        val doneBtn: UiRect = UiRect(WORLD_CX - 130f, card.y + 14f, 260f, 56f)
+
+        val closeBtnHit: UiRect = closeBtn.expandedToMinTouch()
+        val soundRowHit: UiRect = soundRow.expandedToMinTouch()
+        val musicRowHit: UiRect = musicRow.expandedToMinTouch()
+        val hapticsRowHit: UiRect = hapticsRow.expandedToMinTouch()
+        val reducedMotionRowHit: UiRect = reducedMotionRow.expandedToMinTouch()
+        val controlsRowHit: UiRect = controlsRow.expandedToMinTouch()
+        val resetBestRowHit: UiRect = resetBestRow.expandedToMinTouch()
+        val aboutRowHit: UiRect = aboutRow.expandedToMinTouch()
+        val doneBtnHit: UiRect = doneBtn.expandedToMinTouch()
 
         val TITLE_Y: Float = closeBtn.centerY
 
@@ -227,12 +409,17 @@ object DigUiLayout {
         const val TRUST_TEXT_MAX_W: Float = 432f
 
         val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 28f, CARD_W, CARD_H)
-        val closeBtn: UiRect = UiRect(card.right - 60f, card.top - 58f, 48f, 48f)
+        val closeBtn: UiRect = UiRect(card.right - 66f, card.top - 66f, 54f, 54f)
         val logoRect: UiRect = UiRect(WORLD_CX - LOGO_SIZE * 0.5f, card.y + 340f, LOGO_SIZE, LOGO_SIZE)
         val trustPillRect: UiRect = UiRect(WORLD_CX - TRUST_PILL_W * 0.5f, card.y + 216f, TRUST_PILL_W, TRUST_PILL_H)
-        val privacyBtn: UiRect = UiRect(WORLD_CX - 262f, card.y + 96f, 254f, 50f)
-        val rateBtn: UiRect = UiRect(WORLD_CX + 8f, card.y + 96f, 254f, 50f)
-        val backBtn: UiRect = UiRect(WORLD_CX - 130f, card.y + 24f, 260f, 52f)
+        val privacyBtn: UiRect = UiRect(WORLD_CX - 262f, card.y + 95f, 254f, 52f)
+        val rateBtn: UiRect = UiRect(WORLD_CX + 8f, card.y + 95f, 254f, 52f)
+        val backBtn: UiRect = UiRect(WORLD_CX - 130f, card.y + 22f, 260f, 52f)
+
+        val closeBtnHit: UiRect = closeBtn.expandedToMinTouch()
+        val privacyBtnHit: UiRect = privacyBtn.expandedToMinTouch()
+        val rateBtnHit: UiRect = rateBtn.expandedToMinTouch()
+        val backBtnHit: UiRect = backBtn.expandedToMinTouch()
 
         val APP_NAME_Y: Float = card.y + 312f
         val VERSION_Y: Float = card.y + 272f
@@ -250,8 +437,10 @@ object DigUiLayout {
         const val CARD_W: Float = 468f
         const val CARD_H: Float = 236f
         val card: UiRect = UiRect(WORLD_CX - CARD_W * 0.5f, 126f, CARD_W, CARD_H)
-        val cancelBtn: UiRect = UiRect(WORLD_CX - 204f, card.y + 24f, 196f, 50f)
-        val resetBtn: UiRect = UiRect(WORLD_CX + 8f, card.y + 24f, 196f, 50f)
+        val cancelBtn: UiRect = UiRect(WORLD_CX - 204f, card.y + 24f, 196f, 52f)
+        val resetBtn: UiRect = UiRect(WORLD_CX + 8f, card.y + 24f, 196f, 52f)
+        val cancelBtnHit: UiRect = cancelBtn.expandedToMinTouch()
+        val resetBtnHit: UiRect = resetBtn.expandedToMinTouch()
 
         val TITLE_Y: Float = card.y + 186f
         val BODY_Y: Float = card.y + 128f
